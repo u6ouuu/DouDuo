@@ -174,3 +174,22 @@ python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications
    - 版本分组：原版更新内容、**适配更新记录**（本地 v1–v7 清单 sheet，离线可看）、原版开源仓库、**适配版开源仓库**。
    - 设置列表里的「关于抖多」右侧改为 `v3.1.0 · 适配 v7`。
 6. **包名改动，版本号不动**：Bundle ID `me.rrmm.douduo` → `com.u6ouuu.douduo17`（`project.yml`、`DouDuo.xcodeproj/project.pbxproj`、`DYAccounts.swift` 钥匙串 service 同步改为 `com.u6ouuu.douduo17.accounts`）；`CFBundleShortVersionString` 仍为 3.1.0、`CFBundleVersion` 仍为 159（`project.yml` 未动），产物文件名以 `-v7` 区分。
+
+## 十二、v8 抖音新版菜单、长按呼出、文案不遮视频、弹幕自定义与完整显示
+
+1. **更多菜单改为抖音新版底部菜单**（`DYMoreBubble.swift` → `DYUpstreamMoreSheet`，`DouyinFeedView.swift` → `DYUpstreamVideoPage`）：
+   - 长按屏幕中间呼出（`PlayerGestureView` 原有中间 30%–70% 长按识别，`DYUpstreamVideoPage` 向 `PlayerPage.external` 传 `onContextMenu`）；两侧长按仍是 2 倍速，按住下滑锁定保留。
+   - 去掉右侧圆钮列里的「···」更多按钮（`actions` 删除 `moreMenu(fg)`）。
+   - 样式对齐抖音新版：底部毛玻璃抽屉 + 拖条、右上圆形关闭；顶部 4 列分隔长卡片（复制文案 / 下载 / 铺满 · 红高亮 / 听书，内容多时含搜索）；中间 3 列圆角方块卡片（静音 / 发弹幕 / 稍后再看 / 沉浸 / 锁横屏 / 连播）；底部列表卡片：倍速直接做成 `0.5–3.0` 胶囊行（当前档红色，点选即生效）、不感兴趣、设置 >。
+   - 保留全部 `accessibilityIdentifier`（`douyin.quick.speed`、`douyin.quick.fit`、`douyin.morePanel` 等）；`DYMoreBubble` 旧对话框的图标底板也统一为圆角矩形。
+2. **文案自动展开、展开后不遮视频**（`DouyinExpandableTitle.swift` → `DYAdaptiveCaption`，`DouyinFeedView.swift` → `DYUpstreamVideoPage.info` / `fittedVideoBottom` / `infoMaxBlockHeight`）：
+   - 页面记录自身尺寸，按 `DYVideoFit.contentSize` + `fitVerticalBias` 算出竖屏 fit 后的视频画面底边；信息块（头像 / 昵称 / 日期 / 文案）整体限制在「视频底边 + 8pt」以下，超出部分在文案区域内部滚动，头像不可能再压到视频。
+   - 自动展开判定：全文高度能完整放进视频下方剩余空间且字数 ≤ 72 字（或本身不超过两行）时直接全文显示、不出现「展开」；其余默认折叠两行，点「展开」后在视频下方的剩余高度内滚动，末尾可「收起」。
+3. **弹幕位置新增「自定义」可拖动**（`DouyinExtras.swift` → `DYDanmakuPolicy.Area.custom`、`region(...customTop:customHeight:)`；`DYSettingsScreen.swift` → `DYDanmakuBandEditor`）：
+   - 新增存储 key `dy_danmaku_custom_top_v1`（默认 0.14）、`dy_danmaku_custom_height_v1`（默认 0.24）；弹幕引擎按整屏高度比例裁剪显示带。
+   - 设置 → 弹幕 → 弹幕位置选「自定义」后出现手机屏幕示意预览，手指直接上下拖动半透明弹幕带，松手保存，所有视频通用。
+4. **修复横屏 / 竖屏全屏视频显示不完整**（`DYVideoFit.swift`）：
+   - 原来只要横竖同向就一律 Aspect Fill，2.17:1 横屏看 16:9、竖屏看 9:16 时会裁掉约 18%。
+   - 新增 `cropFraction` 与 `maxCropFraction = 0.06`：同向但裁切超过 6% 时改用 Aspect Fit 完整显示（空余处沿用已有模糊背景），≤ 6% 才铺满；「更多 → 铺满」手动开关仍可强制铺满/完整。
+5. **细节对齐**：进度条时间 overlay 内补 `padding(.horizontal, 16*ui)`，当前时间/总时长与进度条两端对齐；顶栏左右边距收紧为 14/12/10，与下方作者信息（12pt）在同一参考线。
+6. **关于页**：`DDAdaptation.release` 改为 `v8`，更新记录追加 v8；产物文件名以 `-v8` 区分。
