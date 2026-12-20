@@ -3400,7 +3400,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                 VStack(spacing: WuWeiDesign.Spacing.md) {
                     if let e = feed.error {
                         Text(e).font(.footnote).multilineTextAlignment(.center)
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.ddSecondaryLabel)
                         HStack {
                             Button("重试") { Task { await retryEmptyRecommendations() } }
                                 .buttonStyle(.borderedProminent)
@@ -4832,7 +4832,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                 VStack(spacing: WuWeiDesign.Spacing.md) {
                     if let e = feed.error {
                         Text(e).font(.footnote).multilineTextAlignment(.center)
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.ddSecondaryLabel)
                         HStack {
                             Button("重试") { Task { await retryEmptyRecommendations() } }
                                 .buttonStyle(.borderedProminent)
@@ -6660,7 +6660,7 @@ struct DYCommentPanel: View {
                     else { Image(systemName: "paperplane.fill").font(.body.weight(.semibold)) }
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(hasCommentContent ? theme.accent.color(for: scheme) : Color.secondary)
+                .foregroundStyle(hasCommentContent ? theme.accent.color(for: scheme) : Color.ddSecondaryLabel)
                 .disabled(!hasCommentContent || sending || imageLoading)
                 .accessibilityIdentifier("douyin.comment.send")
             }
@@ -7183,7 +7183,7 @@ struct DYCommentPanel: View {
             } else if replies[c.id] == nil || (replyMore[c.id] ?? false) {
                 Button { Task { await loadReplies(c) } } label: {
                     HStack(spacing: 6) {
-                        Rectangle().fill(Color.secondary.opacity(0.5)).frame(width: 18, height: 1)
+                        Rectangle().fill(Color.ddSecondaryLabel.opacity(0.5)).frame(width: 18, height: 1)
                         Text(replies[c.id] == nil ? "展开 \(c.replies) 条回复" : "展开更多回复")
                         if replyLoading.contains(c.id) { ProgressView().controlSize(.mini) }
                     }

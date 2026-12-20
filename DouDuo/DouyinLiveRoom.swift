@@ -3786,7 +3786,7 @@ private struct DYFollowLiveSheet: View {
     @StateObject private var model = DYFollowLiveList()
     @State private var foldActive = false
     private var foreground: Color { Color.primary }
-    private var secondary: Color { Color.secondary }
+    private var secondary: Color { Color.ddSecondaryLabel }
     private var regularWidth: Bool { hSize == .regular && !foldActive }
     private var sheetDetent: CGFloat {
         DYFollowLiveSheetLayout.sheetHeight(

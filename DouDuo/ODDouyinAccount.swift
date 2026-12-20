@@ -286,9 +286,9 @@ struct ODLinkRow: View {
         if let b = bundled, UIImage(named: b) != nil {
             Image(b).resizable().scaledToFill()
         } else if let u = ODAboutContent.iconURL(item.icon) {
-            AsyncImage(url: u) { img in img.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.15) }
+            AsyncImage(url: u) { img in img.resizable().scaledToFill() } placeholder: { Color.ddSecondaryLabel.opacity(0.15) }
         } else {
-            Image(systemName: "app.fill").resizable().scaledToFit().padding(5).foregroundStyle(.secondary)
+            Image(systemName: "app.fill").resizable().scaledToFit().padding(5).foregroundStyle(Color.ddSecondaryLabel)
         }
     }
 }

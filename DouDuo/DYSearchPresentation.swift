@@ -173,7 +173,7 @@ struct DYHotSearchRow: View {
         case 1: Color(red: 1, green: 0.64, blue: 0.08)
         case 2: Color(red: 0.77, green: 0.78, blue: 0.84)
         case 3: Color(red: 0.87, green: 0.49, blue: 0.39)
-        default: .secondary
+        default: Color.ddSecondaryLabel
         }
     }
 
@@ -198,7 +198,7 @@ struct DYHotSearchRow: View {
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if item.hot > 0 {
-                Text(heat).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                Text(heat).font(.caption2).monospacedDigit().foregroundStyle(Color.ddSecondaryLabel)
                     .fixedSize()
             }
         }
@@ -618,11 +618,11 @@ struct DYSearchFooter: View {
     let empty: Bool
     var body: some View {
         if let error {
-            Text(error).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(24)
+            Text(error).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).multilineTextAlignment(.center).padding(24)
         } else if loading {
             ProgressView().tint(.primary).padding(24)
         } else if empty {
-            Text("这里还没有内容").font(.footnote).foregroundStyle(.secondary).padding(40)
+            Text("这里还没有内容").font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding(40)
         }
     }
 }

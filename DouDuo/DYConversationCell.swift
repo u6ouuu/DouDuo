@@ -29,11 +29,11 @@ struct DYConversationCell: View {
                             if let relation { DYRelationTag(label: relation) }
                             if let streak = row.streak { DYStreakBadge(streak: streak) }
                         }
-                        Text(row.preview).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(row.preview).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 8) {
-                        Text(row.time).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        Text(row.time).font(.caption2).foregroundStyle(Color.ddSecondaryLabel).lineLimit(1)
                         badge
                     }
                 }
@@ -55,7 +55,7 @@ struct DYConversationCell: View {
             image.resizable().scaledToFill()
         } placeholder: {
             Image(systemName: "person.crop.circle.fill").resizable().scaledToFit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.ddSecondaryLabel)
         }
         .frame(width: 48, height: 48).clipShape(.circle)
         .overlay(alignment: .bottomTrailing) {
@@ -102,7 +102,7 @@ struct DYRelationTag: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let tint = label == .mutual ? theme.status.danger.color(for: scheme) : Color.secondary
+        let tint = label == .mutual ? theme.status.danger.color(for: scheme) : Color.ddSecondaryLabel
         Text(label.text)
             .font(.caption2.weight(.medium))
             .foregroundStyle(tint)

@@ -694,7 +694,7 @@ private struct DYBottomSheetPresenter<Panel: View>: ViewModifier {
 /// iOS 17 的 fullScreenCover 只要内容里带 .sheet / .alert（评论面板的重新登录、重发确认、删除确认都有），
 /// 系统就会把 .presentationBackground(.clear) 变成不透明黑底，视频被整块盖住；iOS 18 起已修复。
 /// 低版本把弹出层承载视图往上各级的背景刷成透明，让评论面板上面的视频能透出来。
-private struct DYClearCoverBackgroundIfNeeded: ViewModifier {
+struct DYClearCoverBackgroundIfNeeded: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content

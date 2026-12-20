@@ -202,19 +202,19 @@ struct ODNoticePopup: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "bell.badge.fill").foregroundStyle(.orange)
-                Text("通知").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("通知").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ddSecondaryLabel)
                 Spacer()
-                if let d = notice.date { Text(d).font(.footnote).foregroundStyle(.tertiary) }
+                if let d = notice.date { Text(d).font(.footnote).foregroundStyle(Color.ddTertiaryLabel) }
             }
             Text(notice.title).font(.title2.bold())
             ScrollView {
-                Text(notice.bodyText).font(.body).foregroundStyle(.secondary)
+                Text(notice.bodyText).font(.body).foregroundStyle(Color.ddSecondaryLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 12) {
                 Button { ODNoticeStore.shared.markRead(notice); dismiss() } label: {
                     Text("知道了").font(.body.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 46)
-                        .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Color.ddSecondaryLabel.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("notice.ok")

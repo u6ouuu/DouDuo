@@ -26,7 +26,7 @@ struct DYForwardCompose: View {
                     $0.resizable().scaledToFill()
                 } placeholder: {
                     RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.08))
-                        .overlay { Image(systemName: "play.rectangle").foregroundStyle(.secondary) }
+                        .overlay { Image(systemName: "play.rectangle").foregroundStyle(Color.ddSecondaryLabel) }
                 }
                 .frame(width: 64, height: 84)
                 .clipShape(.rect(cornerRadius: 8))

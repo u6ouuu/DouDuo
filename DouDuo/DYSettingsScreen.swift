@@ -232,7 +232,7 @@ struct DYSettingsScreen: View {
                     } label: {
                         DDSettingRow(icon: "eye.slash.fill", tint: DDSettingTint.blue, title: "按关键词屏蔽视频") {
                             let n = DYHashtagFilter(rawValue: blockedHashtags).tags.count
-                            Text(n == 0 ? "未设置" : "已屏蔽 \(n) 个").font(.subheadline).foregroundStyle(.secondary)
+                            Text(n == 0 ? "未设置" : "已屏蔽 \(n) 个").font(.subheadline).foregroundStyle(Color.ddSecondaryLabel)
                         }
                     }
                     .accessibilityIdentifier("douyin.hashtags.manage")
@@ -287,7 +287,7 @@ struct DYSettingsScreen: View {
                         DDSettingRow(icon: "externaldrive.fill", tint: DDSettingTint.green, title: "储存空间", subtitle: "视频缓存、离线视频") {
                             if let cacheBytes {
                                 Text(ByteCountFormatter.string(fromByteCount: cacheBytes, countStyle: .file))
-                                    .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                    .font(.subheadline.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
                             } else {
                                 ProgressView().controlSize(.small)
                             }
@@ -308,7 +308,7 @@ struct DYSettingsScreen: View {
                                 Text("\(feedback.unreadCount)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(.white)
                                     .frame(minWidth: 20, minHeight: 20).background(accent, in: Capsule())
                             } else if feedback.records.count > 0 {
-                                Text("\(feedback.records.count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                Text("\(feedback.records.count)").font(.subheadline.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
                             }
                         }
                     }
@@ -330,7 +330,7 @@ struct DYSettingsScreen: View {
                         DDAboutScreen()
                     } label: {
                         DDSettingRow(icon: "info.circle.fill", tint: DDSettingTint.gray, title: "关于抖多") {
-                            Text("v\(DDUpdateChecker.currentVersion)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                            Text("v\(DDUpdateChecker.currentVersion)").font(.subheadline.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
                         }
                     }
                     .accessibilityIdentifier("douyin.about.entry")
@@ -386,7 +386,7 @@ struct DDSettingRow<Trailing: View>: View {
                 .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body).foregroundStyle(.primary).layoutPriority(1)
-                if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.secondary) }
+                if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(Color.ddSecondaryLabel) }
             }
             Spacer(minLength: 8)
             trailing()
@@ -403,7 +403,7 @@ struct DDFoldChevron: View {
         Button { withAnimation(.snappy(duration: 0.2)) { expanded.toggle() } } label: {
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.ddTertiaryLabel)
                 .rotationEffect(.degrees(expanded ? 90 : 0))
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
@@ -430,7 +430,7 @@ struct DDAboutScreen: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     Text("抖多").font(.title2.weight(.bold))
                     Text("版本 \(DDAppVersion.display)")
-                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.footnote.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
                         .accessibilityIdentifier("douyin.about.version")
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
@@ -460,7 +460,7 @@ struct DDAboutScreen: View {
     }
 
     private var link: some View {
-        Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(Color.ddTertiaryLabel)
     }
 }
 

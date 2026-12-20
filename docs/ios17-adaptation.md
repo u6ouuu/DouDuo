@@ -99,3 +99,19 @@ python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications
 - `dyOnScrollPhaseChange` 在 iOS 17 上为空实现，相关逻辑由 `DYFeedPager` 的手势兜底与 `dyUserScrollFallback` 补偿。
 - 顶部/底部滚动渐隐（`scrollEdgeEffectHidden`）在 iOS 17 上不生效。
 - `.tabBar` 相关的 `toolbarVisibility/.toolbarBackgroundVisibility` 在 iOS 17 上退化为旧版 `.toolbar(_:for:)`/`.toolbarBackground(_:for:)`，仅影响经典底栏隐藏逻辑。
+
+## 六、v2 修复（真机反馈）
+
+1. **评论区昵称 / 时间 / 点赞数 / 「展开回复」文字消失**：`Theme.swift` 的 `themeTextPrimary/themeTextSecondary` 原来返回 `Color.primary` / `Color.secondary`（层级样式）。iOS 17 上把这种样式通过 `.foregroundStyle(...)` 挂在 HStack/VStack 容器上时整块不渲染（只占位不出像素）；改成具体的动态语义色 `Color(uiColor: .label)` / `Color(uiColor: .secondaryLabel)` 后正常。
+2. **打开评论后上方视频消失**：`DYBottomSheetPresenter` 用 `fullScreenCover + presentationBackground(.clear)` 做底部面板，iOS 17 只要内容里有 `.sheet/.alert`（评论面板的重新登录、重发、删除确认都有）就会把透明背景变成不透明黑底（iOS 18 起修复）。新增 `DYClearCoverBackgroundIfNeeded`：iOS 18 以下把弹出层承载视图链的背景刷透明，视频恢复可见；iOS 18+ 保持系统行为。
+
+## 七、v3 全量排查与优化（同类问题清尾）
+
+在 v2 修复评论区后，把「iOS 17 上容器级层级样式不渲染 / 透明 `fullScreenCover` 变黑」这两类问题在全库做了清尾：
+
+1. **层级样式 `Color.secondary` / `.secondary` / `.tertiary` 全量替换**（27 个文件）：`DDAppearance.swift` 新增具体动态色 `Color.ddPrimaryLabel`(= `.label`)、`Color.ddSecondaryLabel`(= `.secondaryLabel`)、`Color.ddTertiaryLabel`(= `.tertiaryLabel`)；把 `.foregroundStyle(.secondary/.tertiary)`、`.foregroundColor(.secondary)`、`Color.secondary` 以及三元表达式里的 `.secondary` 统一替换为上述具体色（含 `DYChatComposer` 聚焦时的「收起」按钮、`DYChatOptionsPopover` 勾选/箭头、`DYConversationCell`、`DYSearchPresentation` 热搜名次默认色等），避免 iOS 17 上同类「文字/图标整块消失」。
+2. **转发遮罩层透明背景**：`DouyinMessages.swift` 的 `DYForwardPresentation`（`fullScreenCover + presentationBackground(.clear)` 的透明遮罩，内含 `Color.black.opacity(...)` scrim 与气泡）在 iOS 17 同样会变不透明黑底；`DYClearCoverBackgroundIfNeeded` 从 `private` 改为模块内可见，并挂到 `DYForwardScreen` 上，iOS 17 恢复真正透明遮罩，iOS 18+ 保持系统行为。
+3. **确认非 bug / 暂不处理**：
+   - iOS 17 评论面板不支持下拉关闭：`DYScrollTopObserver` 在 iOS 17 无法读取滚动位置时有意禁用下拉手势，避免误触。
+   - `usesClassicComments` / `DYClassicFeedScreen` / `DYVideoOptionsPanel` 等 `#available(iOS 27.1)` 新布局分支在 iOS 17 走成熟的 legacy/upstream 实现，不影响功能。
+   - `DYChatOptionsPopover` 等的其余 `.foregroundStyle(.primary)` 在真机已验证可见，保留。

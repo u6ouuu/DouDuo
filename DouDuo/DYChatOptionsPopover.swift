@@ -34,16 +34,16 @@ struct DYChatOptionsPopover: View {
                             Button { Task { await perform(option) } } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: symbol(for: option.title))
-                                        .font(.body).foregroundStyle(.secondary).frame(width: 22)
+                                        .font(.body).foregroundStyle(Color.ddSecondaryLabel).frame(width: 22)
                                     Text(option.title).multilineTextAlignment(.leading)
                                     Spacer(minLength: 16)
                                     if working == option.id {
                                         ProgressView()
                                     } else if let checked = option.checked {
                                         Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(checked ? theme.accent.color(for: scheme) : .secondary)
+                                            .foregroundStyle(checked ? theme.accent.color(for: scheme) : Color.ddSecondaryLabel)
                                     } else {
-                                        Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary)
+                                        Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
                                     }
                                 }
                                 .frame(minHeight: 48)
@@ -55,7 +55,7 @@ struct DYChatOptionsPopover: View {
                             .accessibilityValue(option.checked.map { $0 ? "已开启" : "已关闭" } ?? "")
                         }
                         if let error {
-                            Text(error).font(.footnote).foregroundStyle(.secondary).padding(16)
+                            Text(error).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding(16)
                             Button("重试") { Task { await reload() } }.padding(.bottom, 16)
                         }
                     }

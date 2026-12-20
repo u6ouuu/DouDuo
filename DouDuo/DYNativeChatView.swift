@@ -235,7 +235,7 @@ struct DYNativeChatView: View {
                     ForEach(Array(model.messages.enumerated()), id: \.element.rowKey) { i, m in
                         if showsTime(at: i) {
                             Text(DYNativeChatView.timeLabel(m.createdMS))
-                                .font(.caption2).foregroundStyle(.secondary)
+                                .font(.caption2).foregroundStyle(Color.ddSecondaryLabel)
                                 .padding(.top, 6)
                         }
                         bubbleRow(m).id(m.rowKey)
@@ -257,7 +257,7 @@ struct DYNativeChatView: View {
                 if model.loading && model.messages.isEmpty {
                     ProgressView().tint(.primary)
                 } else if let e = model.error, model.messages.isEmpty {
-                    Text(e).font(.footnote).foregroundStyle(.secondary)
+                    Text(e).font(.footnote).foregroundStyle(Color.ddSecondaryLabel)
                 }
             }
             .onChange(of: model.messages.last?.rowKey) { old, _ in
@@ -294,7 +294,7 @@ struct DYNativeChatView: View {
         // 滚动时每条消息每次 body 求值都要多付一次 JSONSerialization，一屏 20 条就是 20 次白解析。
         let body = m.body
         if case .system(let t) = body {
-            Text(t).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            Text(t).font(.caption).foregroundStyle(Color.ddSecondaryLabel).frame(maxWidth: .infinity)
         } else {
             HStack(alignment: .top, spacing: 8) {
                 if mine {
@@ -319,7 +319,7 @@ struct DYNativeChatView: View {
         let name = user?.name ?? row.name
         return Button { onProfile?() } label: {
             CachedAsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
-                Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(.secondary)
+                Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(Color.ddSecondaryLabel)
             }
             .frame(width: 36, height: 36).clipShape(.circle)
         }
@@ -329,7 +329,7 @@ struct DYNativeChatView: View {
 
     private var avatarMine: some View {
         CachedAsyncImage(url: DYAccountStore.shared.accounts.first(where: { $0.id == DYAccountStore.shared.currentID })?.avatar.flatMap(URL.init(string:))) { $0.resizable().scaledToFill() } placeholder: {
-            Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(.secondary)
+            Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(Color.ddSecondaryLabel)
         }
         .frame(width: 36, height: 36).clipShape(.circle)
         .accessibilityHidden(true)
@@ -382,12 +382,12 @@ struct DYNativeChatView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("视频 " + title)
         case .recalled:
-            Text("消息已撤回").font(.caption).foregroundStyle(.secondary)
+            Text("消息已撤回").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
         case .system(let t):
-            Text(t).font(.caption).foregroundStyle(.secondary)
+            Text(t).font(.caption).foregroundStyle(Color.ddSecondaryLabel)
         case .unsupported:
             Text("[暂不支持的消息类型，请到抖音查看]")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Color.ddSecondaryLabel)
                 .padding(.horizontal, 12).padding(.vertical, 9)
                 .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
         }
@@ -435,7 +435,7 @@ struct DYEncryptedImage: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if failed {
-                Image(systemName: "photo").foregroundStyle(.secondary)
+                Image(systemName: "photo").foregroundStyle(Color.ddSecondaryLabel)
             } else {
                 ProgressView()
             }

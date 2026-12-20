@@ -97,7 +97,7 @@ struct DDReleaseNotesSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if case .update = mode {
                         Text("新版本 \(version)（当前 \(DDUpdateChecker.currentVersion)）。打开电脑上的一键签就会自动装上新版，登录态会保留。还没装一键签的点「去一键签更新」到 oneduo.app 下载。")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(Color.ddSecondaryLabel)
                             .padding(.bottom, 4)
                     }
                     if let text {
@@ -106,7 +106,7 @@ struct DDReleaseNotesSheet: View {
                         }
                     } else if failed {
                         Text("更新说明暂时读不到。")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.ddSecondaryLabel)
                     } else {
                         HStack { Spacer(); ProgressView(); Spacer() }.padding(.top, 40)
                     }
@@ -152,7 +152,7 @@ struct DDReleaseNotesSheet: View {
             Text(DDReleaseNotes.inline(s)).font(.subheadline.weight(.semibold)).padding(.top, 4)
         case .bullet(let s):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("•").foregroundStyle(.secondary)
+                Text("•").foregroundStyle(Color.ddSecondaryLabel)
                 Text(DDReleaseNotes.inline(s)).font(.body)
             }
         case .text(let s):

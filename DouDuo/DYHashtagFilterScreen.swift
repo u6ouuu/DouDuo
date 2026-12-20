@@ -71,7 +71,7 @@ struct DYHashtagFilterScreen: View {
                 }
                 Section {
                     if filter.tags.isEmpty {
-                        Text("尚未屏蔽任何关键词").foregroundStyle(.secondary)
+                        Text("尚未屏蔽任何关键词").foregroundStyle(Color.ddSecondaryLabel)
                     } else {
                         FlowLayout(spacing: 8) {
                             ForEach(filter.tags, id: \.self) { tag in
@@ -110,10 +110,10 @@ struct DYHashtagFilterScreen: View {
         HStack(spacing: 8) {
             Text(hash ? "#" + tag : tag)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected ? .secondary : .primary)
+                .foregroundStyle(selected ? Color.ddSecondaryLabel : Color.ddPrimaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Image(systemName: symbol)
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .font(.caption.weight(.semibold)).foregroundStyle(Color.ddSecondaryLabel)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)

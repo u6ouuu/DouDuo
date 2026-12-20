@@ -110,7 +110,7 @@ struct DYConceptNavSlotsScreen: View {
         List {
             Section {
                 DDSettingRow(icon: "house.fill", tint: DDSettingTint.gray, title: "推荐") {
-                    Text("固定").font(.subheadline).foregroundStyle(.secondary)
+                    Text("固定").font(.subheadline).foregroundStyle(Color.ddSecondaryLabel)
                 }
                 ForEach(0..<3, id: \.self) { i in
                     let cur = DYConceptNavSlots.option(slots[i])
@@ -123,7 +123,7 @@ struct DYConceptNavSlotsScreen: View {
                     }
                 }
                 DDSettingRow(icon: "ellipsis", tint: DDSettingTint.gray, title: "更多") {
-                    Text("固定").font(.subheadline).foregroundStyle(.secondary)
+                    Text("固定").font(.subheadline).foregroundStyle(Color.ddSecondaryLabel)
                 }
             } footer: {
                 Text("换下来的直播 / 信息 / 我的会放进「更多」面板里，照样能点到。")

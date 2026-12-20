@@ -79,9 +79,9 @@ private struct DYPagerFooter: View {
     let onMore: () -> Void
     var body: some View {
         Group {
-            if let error { Text(error).font(.footnote).foregroundStyle(.secondary).padding() }
+            if let error { Text(error).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding() }
             else if loading { ProgressView().padding() }
-            else if empty { Text(emptyText).font(.footnote).foregroundStyle(.secondary).padding(30) }
+            else if empty { Text(emptyText).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding(30) }
             else if hasMore { Color.clear.frame(height: 30).onAppear(perform: onMore) }
         }
         .frame(maxWidth: .infinity)
@@ -178,17 +178,17 @@ struct DYCollectsFoldersScreen: View {
     private func folderRow(_ f: DYCollectsFolder) -> some View {
         HStack(spacing: 12) {
             CachedAsyncImage(url: f.cover.flatMap(URL.init(string:))) { $0.resizable().scaledToFill() }
-                placeholder: { Color.primary.opacity(0.08).overlay(Image(systemName: "folder").foregroundStyle(.secondary)) }
+                placeholder: { Color.primary.opacity(0.08).overlay(Image(systemName: "folder").foregroundStyle(Color.ddSecondaryLabel)) }
                 .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(f.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if f.secret == 1 { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.secondary) }
+                    if f.secret == 1 { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(Color.ddSecondaryLabel) }
                 }
-                Text("\(f.total) 个视频").font(.caption).foregroundStyle(.secondary)
+                Text("\(f.total) 个视频").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.ddTertiaryLabel)
         }
         .contentShape(Rectangle())
     }
@@ -270,10 +270,10 @@ struct DYCollectsFolderPicker: View {
                 ForEach(pager.items) { f in
                     Button { Task { await move(f) } } label: {
                         HStack {
-                            Image(systemName: f.secret == 1 ? "lock.fill" : "folder").foregroundStyle(.secondary)
+                            Image(systemName: f.secret == 1 ? "lock.fill" : "folder").foregroundStyle(Color.ddSecondaryLabel)
                             Text(f.name)
                             Spacer()
-                            Text("\(f.total)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(f.total)").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
                         }
                         .contentShape(Rectangle())
                     }
@@ -380,7 +380,7 @@ struct DYCollectedMixesScreen: View {
                         HStack(spacing: 12) {
                             if managing {
                                 Image(systemName: picked.contains(m.id) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(picked.contains(m.id) ? Color.pink : .secondary)
+                                    .foregroundStyle(picked.contains(m.id) ? Color.pink : Color.ddSecondaryLabel)
                             }
                             CachedAsyncImage(url: m.cover.flatMap(URL.init(string:))) { $0.resizable().scaledToFill() }
                                 placeholder: { Color.primary.opacity(0.08) }
@@ -388,7 +388,7 @@ struct DYCollectedMixesScreen: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(m.name).font(.subheadline.weight(.semibold)).lineLimit(2)
                                 Text([m.author, m.episodes > 0 ? "更新至第 \(m.episodes) 集" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Color.ddSecondaryLabel)
                             }
                             Spacer()
                         }
@@ -469,13 +469,13 @@ struct DYCollectedMusicScreen: View {
                 ForEach(pager.items) { m in
                     HStack(spacing: 12) {
                         CachedAsyncImage(url: m.cover.flatMap(URL.init(string:))) { $0.resizable().scaledToFill() }
-                            placeholder: { Color.primary.opacity(0.08).overlay(Image(systemName: "music.note").foregroundStyle(.secondary)) }
+                            placeholder: { Color.primary.opacity(0.08).overlay(Image(systemName: "music.note").foregroundStyle(Color.ddSecondaryLabel)) }
                             .frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 6))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(m.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Text([m.author, m.duration > 0 ? String(format: "%d:%02d", m.duration / 60, m.duration % 60) : nil]
                                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Color.ddSecondaryLabel)
                         }
                         Spacer()
                     }

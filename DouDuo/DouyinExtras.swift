@@ -1239,12 +1239,12 @@ struct DYGrid: View {
                     }
                 }
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(.secondary)
+                    Text(error).font(.footnote).foregroundStyle(Color.ddSecondaryLabel)
                         .multilineTextAlignment(.center).padding(24)
                 } else if loading {
                     ProgressView().tint(.primary).padding(24)
                 } else if items.isEmpty {
-                    Text("这里还没有内容").font(.footnote).foregroundStyle(.secondary).padding(40)
+                    Text("这里还没有内容").font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding(40)
                 } else if hasMore {
                     Color.clear
                         .frame(height: 40)
@@ -2677,7 +2677,7 @@ struct DYMineScreen: View {
                     Spacer(minLength: 0)
                     if kind.supportsBatch && !(kind == .collect && collectSub != .video) {
                         if managing {
-                            Text("已选 \(picked.count)").font(.caption).foregroundStyle(.secondary)
+                            Text("已选 \(picked.count)").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
                             Button("全选") { picked = Set(models[kind]?.items.map(\.id) ?? []) }
                                 .font(.caption).accessibilityIdentifier("douyin.mine.batch.all")
                             Button("完成") { managing = false; picked = [] }
@@ -3493,7 +3493,7 @@ struct DYFollowFeed: View {
             if m.items.isEmpty {
                 VStack(spacing: 12) {
                     if let e = m.error {
-                        Text(e).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Text(e).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).multilineTextAlignment(.center)
                         HStack {
                             Button("重试") {
                                 m.reset(); currentID.wrappedValue = nil
@@ -3507,9 +3507,9 @@ struct DYFollowFeed: View {
                         }
                     } else if m.loading || m.hasMore {
                         ProgressView().tint(.primary)
-                        Text("加载关注…").font(.footnote).foregroundStyle(.secondary)
+                        Text("加载关注…").font(.footnote).foregroundStyle(Color.ddSecondaryLabel)
                     } else {
-                        Text("关注的人还没有新作品").font(.footnote).foregroundStyle(.secondary)
+                        Text("关注的人还没有新作品").font(.footnote).foregroundStyle(Color.ddSecondaryLabel)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

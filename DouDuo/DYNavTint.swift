@@ -210,13 +210,13 @@ struct DYNavTintScreen: View {
                 ZStack {
                     switch t {
                     case .clear:
-                        Circle().strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        Circle().strokeBorder(Color.ddSecondaryLabel, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     case .rainbow:
                         Circle().fill(AngularGradient(colors: DYNavTint.rainbowColors + [DYNavTint.rainbowColors[0]],
                                                       center: .center))
                     default:
                         Circle().fill(t.solid(custom: custom) ?? Color.black)
-                            .overlay(Circle().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 0.5))
+                            .overlay(Circle().strokeBorder(Color.ddSecondaryLabel.opacity(0.35), lineWidth: 0.5))
                     }
                     if on {
                         Image(systemName: "checkmark").font(.system(size: 14, weight: .bold))
@@ -225,7 +225,7 @@ struct DYNavTintScreen: View {
                 }
                 .frame(width: 40, height: 40)
                 .overlay(Circle().strokeBorder(on ? Color.accentColor : Color.clear, lineWidth: 2).padding(-4))
-                Text(t.title).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(t.title).font(.caption2).foregroundStyle(Color.ddSecondaryLabel).lineLimit(1)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())

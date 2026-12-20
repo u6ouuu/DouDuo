@@ -1570,7 +1570,7 @@ struct DYMessagesScreen: View {
                         }
                     }
                 Text(title).font(.caption2.weight(.medium))
-                    .foregroundStyle(selected ? tint : Color.secondary)
+                    .foregroundStyle(selected ? tint : Color.ddSecondaryLabel)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(width: Self.railWidth, height: 48)
@@ -1626,7 +1626,7 @@ struct DYMessagesScreen: View {
     private var conversationRows: some View {
         Group {
             if conversations.isEmpty {
-                Text(chatStatus).font(.footnote).foregroundStyle(.secondary).padding(20)
+                Text(chatStatus).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding(20)
             }
             ForEach(friendConversations) { row in
                 Button { Task { await openConversation(row) } } label: {
@@ -1663,7 +1663,7 @@ struct DYMessagesScreen: View {
                     if loadingMoreConversations {
                         HStack(spacing: 8) { ProgressView(); Text("正在加载更早的会话…") }
                     } else if conversationsExhausted {
-                        Text("没有更多会话了").foregroundStyle(.secondary)
+                        Text("没有更多会话了").foregroundStyle(Color.ddSecondaryLabel)
                     } else {
                         Button("加载更多会话") { Task { await loadMoreConversations(minNewFriends: 10) } }
                     }
@@ -2262,7 +2262,7 @@ struct DYMessagesScreen: View {
                         }
                         .accessibilityIdentifier("douyin.messages.composer.retry")
                     } else {
-                        HStack(spacing: 8) { ProgressView(); Text("输入框连接中…").font(.footnote).foregroundStyle(.secondary) }
+                        HStack(spacing: 8) { ProgressView(); Text("输入框连接中…").font(.footnote).foregroundStyle(Color.ddSecondaryLabel) }
                     }
                 }
                     .padding(.horizontal, 16).padding(.vertical, 12)
@@ -3160,7 +3160,7 @@ struct DYNoticeListScreen: View {
     private func followRequestActions(_ n: DYNotice) -> some View {
         HStack(spacing: 12) {
             if approved.contains(n.id) {
-                Text("已通过").font(.caption).foregroundStyle(.secondary)
+                Text("已通过").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
             } else {
                 Button("通过") {
                     Task {
@@ -5736,7 +5736,9 @@ struct DYForwardPresentation: ViewModifier {
         content.environment(\.dyForwardAction, { showing = true })
             .onChange(of: showing) { _, visible in onVisibilityChanged?(visible) }
             .fullScreenCover(isPresented: $showing) {
-                DYForwardScreen(item: item, fromOfflineLibrary: fromOfflineLibrary).presentationBackground(.clear)
+                DYForwardScreen(item: item, fromOfflineLibrary: fromOfflineLibrary)
+                    .modifier(DYClearCoverBackgroundIfNeeded())
+                    .presentationBackground(.clear)
             }
     }
 }

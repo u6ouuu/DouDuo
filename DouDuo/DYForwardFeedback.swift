@@ -80,14 +80,14 @@ struct DYForwardSuccessBanner: View {
                 $0.resizable().scaledToFill()
             } placeholder: {
                 Image(systemName: receipt.contact.kind == 2 ? "person.2.circle.fill" : "person.crop.circle.fill")
-                    .resizable().foregroundStyle(.secondary)
+                    .resizable().foregroundStyle(Color.ddSecondaryLabel)
             }
             .frame(width: 36, height: 36).clipShape(.circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Label("分享成功", systemImage: "checkmark.circle.fill")
                     .font(.headline)
                 Text("已私信给 \(receipt.contact.name)")
-                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.subheadline).foregroundStyle(Color.ddSecondaryLabel).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onOpen) {

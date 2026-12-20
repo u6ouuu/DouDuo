@@ -32,7 +32,7 @@ struct DYChatHeader: View {
             Text(row.name).font(.headline).lineLimit(1)
             if let streak = row.streak { DYStreakBadge(streak: streak) }
             if onProfile != nil {
-                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(Color.ddSecondaryLabel)
             }
         }
         .padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 6)

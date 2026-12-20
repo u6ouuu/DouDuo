@@ -45,6 +45,11 @@ extension DDAppearance {
 }
 
 extension Color {
+    // iOS 17 上 Color.primary / Color.secondary（层级样式）通过 .foregroundStyle 挂在容器上会整块不渲染，
+    // 统一用 UIColor 的动态语义色转出来；语义与 label / secondaryLabel / tertiaryLabel 一致。
+    static let ddPrimaryLabel = Color(uiColor: .label)
+    static let ddSecondaryLabel = Color(uiColor: .secondaryLabel)
+    static let ddTertiaryLabel = Color(uiColor: .tertiaryLabel)
     static let ddBackground = Color("AppBackground")
     static let ddSecondaryBackground = Color("AppSecondaryBackground")
     static let ddMessageListBackground = Color("MessageListBackground")

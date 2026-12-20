@@ -99,7 +99,7 @@ struct DYStreakTargetsScreen: View {
                             Spacer(minLength: 8)
                             Image(systemName: keeper.isSelected(row.id) ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
-                                .foregroundStyle(keeper.isSelected(row.id) ? Color(uiColor: .systemGreen) : Color.secondary.opacity(0.4))
+                                .foregroundStyle(keeper.isSelected(row.id) ? Color(uiColor: .systemGreen) : Color.ddSecondaryLabel.opacity(0.4))
                         }
                         .contentShape(Rectangle())
                     }

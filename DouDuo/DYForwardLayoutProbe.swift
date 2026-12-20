@@ -54,8 +54,8 @@ struct DYForwardLayoutProbe: View {
         ZStack {
             Color.black.ignoresSafeArea()
             VStack(spacing: 24) {
-                Image(systemName: "play.rectangle").font(.system(size: 64)).foregroundStyle(.secondary)
-                Text("离线分享测试").foregroundStyle(.secondary)
+                Image(systemName: "play.rectangle").font(.system(size: 64)).foregroundStyle(Color.ddSecondaryLabel)
+                Text("离线分享测试").foregroundStyle(Color.ddSecondaryLabel)
                 Button("分享") { showing = true }.accessibilityIdentifier("douyin.share")
             }
         }
