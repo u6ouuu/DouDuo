@@ -2,6 +2,7 @@
 // iOS 27.1 用 ArrangementView.overlay（书本：视频 leading、评论 trailing；桌面：视频在上、评论在下）。
 // 更低版本回退容器宽度 wide>=700，不读方向、不读 UIScreen。
 import SwiftUI
+import UIKit
 
 enum DYDuoMetrics {
     /// 合屏竖屏视频左贴边试验；展开内屏与横屏内容不移动。
@@ -683,9 +684,56 @@ private struct DYBottomSheetPresenter<Panel: View>: ViewModifier {
     func body(content: Content) -> some View {
         content.fullScreenCover(isPresented: $isPresented) {
             DYEdgeBottomPanel(kind: kind, panel: panel)
+                .modifier(DYClearCoverBackgroundIfNeeded())
                 .presentationBackground(.clear)
                 .dyCommentStatusVisibility(hidden: hidesStatusBar)
         }
+    }
+}
+
+/// iOS 17 的 fullScreenCover 只要内容里带 .sheet / .alert（评论面板的重新登录、重发确认、删除确认都有），
+/// 系统就会把 .presentationBackground(.clear) 变成不透明黑底，视频被整块盖住；iOS 18 起已修复。
+/// 低版本把弹出层承载视图往上各级的背景刷成透明，让评论面板上面的视频能透出来。
+private struct DYClearCoverBackgroundIfNeeded: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+        } else {
+            content.background(DYClearCoverBackground().allowsHitTesting(false))
+        }
+    }
+}
+
+private struct DYClearCoverBackground: UIViewRepresentable {
+    final class ClearView: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            clearHostingBackgrounds()
+        }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            clearHostingBackgrounds()
+        }
+        /// 只往上清到（不含）UIWindow：弹出层自己的承载视图链，碰不到底下的推荐页。
+        func clearHostingBackgrounds() {
+            var v = superview
+            var guardCount = 0
+            while let cur = v, !(cur is UIWindow), guardCount < 12 {
+                if cur.backgroundColor != .clear { cur.backgroundColor = .clear }
+                if cur.isOpaque { cur.isOpaque = false }
+                v = cur.superview
+                guardCount += 1
+            }
+        }
+    }
+    func makeUIView(context: Context) -> ClearView {
+        let v = ClearView()
+        v.isUserInteractionEnabled = false
+        v.backgroundColor = .clear
+        return v
+    }
+    func updateUIView(_ uiView: ClearView, context: Context) {
+        uiView.clearHostingBackgrounds()
     }
 }
 

@@ -1,5 +1,6 @@
 // 页面使用自适应语义颜色；媒体画布和直接叠在视频上的文字保留独立对比色。
 import SwiftUI
+import UIKit
 
 struct DDColor {
     let light: Color
@@ -87,8 +88,11 @@ extension View {
 }
 
 extension ShapeStyle where Self == Color {
-    static var themeTextPrimary: Color { .primary }
-    static var themeTextSecondary: Color { .secondary }
+    // 用 UIColor 的动态语义色转成"实色"，不用 Color.primary / Color.secondary：
+    // 后者是层级样式（hierarchical style），在 iOS 17 上通过 .foregroundStyle(...) 挂在 HStack/VStack 等容器上时
+    // 不会渲染出任何像素（评论区的昵称、时间、点赞数、展开回复文字全部消失），改成具体颜色后各版本都正常。
+    static var themeTextPrimary: Color { Color(uiColor: .label) }
+    static var themeTextSecondary: Color { Color(uiColor: .secondaryLabel) }
 }
 
 // MARK: - 液态玻璃圆按钮（iOS 26+ glassEffect；低版本回退 ultraThinMaterial 圆底）
