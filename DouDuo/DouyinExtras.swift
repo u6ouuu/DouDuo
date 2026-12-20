@@ -1,6 +1,7 @@
 // 抖多扩展功能：搜索 / 我的（喜欢·收藏·历史·稍后再看）/ 关注 / 作者主页 / 弹幕 / 楼中楼 / 保存到相册
 // 全部接口都走隐藏签名页（DouyinBridge.call），和推荐流同一套签名，不逆向。
 import SwiftUI
+import UIKit
 import Combine
 import AVFoundation
 import Photos
@@ -1113,12 +1114,24 @@ struct DYDanmakuLayer: View {
 
 enum DYSaver {
     enum SaveError: LocalizedError {
-        case denied, noURL
+        case denied, noURL, badImage
         var errorDescription: String? {
             switch self {
             case .denied: "没有相册权限：设置 → 抖多 → 照片 → 允许添加"
             case .noURL: "这条没有可下载的地址"
+            case .badImage: "图片下载失败"
             }
+        }
+    }
+
+    /// 保存一张网络图片（如作者头像）到相册
+    static func saveImage(url: URL) async throws {
+        let st = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard st == .authorized || st == .limited else { throw SaveError.denied }
+        let data = try await download(url)
+        guard UIImage(data: data) != nil else { throw SaveError.badImage }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
         }
     }
 
@@ -3199,6 +3212,7 @@ struct DYAuthorScreen: View {
     @State private var selfSec: String?
     @State private var blockBusy = false
     @State private var confirmBlock = false
+    @State private var avatarSaving = false
     @State private var player: DYAuthorPlay?
 
     var body: some View {
@@ -3250,10 +3264,9 @@ struct DYAuthorScreen: View {
             .dyVerticalPreferred()
             ToolbarItem(placement: .primaryAction) { followButton }
                 .dyVerticalPreferred()
-            if canBlock {
-                ToolbarItem(placement: .primaryAction) { blockMenu }
-                    .dyVerticalPreferred()
-            }
+            // 右上角「···」：复制简介 / 保存头像始终可用；拉黑只对别人的主页给
+            ToolbarItem(placement: .primaryAction) { moreMenu }
+                .dyVerticalPreferred()
         }
         .alert(blocked ? "解除拉黑？" : "拉黑这个人？", isPresented: $confirmBlock) {
             Button(blocked ? "解除拉黑" : "拉黑", role: blocked ? nil : .destructive) { Task { await toggleBlock() } }
@@ -3321,16 +3334,59 @@ struct DYAuthorScreen: View {
         return sec != me
     }
 
-    private var blockMenu: some View {
+    private var moreMenu: some View {
         Menu {
-            Button(blocked ? "解除拉黑" : "拉黑", systemImage: blocked ? "hand.raised.slash" : "hand.raised") { confirmBlock = true }
-                .disabled(blockBusy)
-                .accessibilityIdentifier("douyin.author.block")
+            Button("复制简介", systemImage: "doc.on.doc") { copyBio() }
+                .disabled(bioText.isEmpty)
+                .accessibilityIdentifier("douyin.author.copy.bio")
+            Button(avatarSaving ? "保存中…" : "保存头像", systemImage: "square.and.arrow.down") {
+                Task { await saveAvatar() }
+            }
+            .disabled(avatarSaving || avatarURL == nil)
+            .accessibilityIdentifier("douyin.author.save.avatar")
+            if canBlock {
+                Divider()
+                Button(blocked ? "解除拉黑" : "拉黑", systemImage: blocked ? "hand.raised.slash" : "hand.raised") { confirmBlock = true }
+                    .disabled(blockBusy)
+                    .accessibilityIdentifier("douyin.author.block")
+            }
         } label: {
             Image(systemName: "ellipsis")
         }
         .accessibilityLabel("更多")
         .accessibilityIdentifier("douyin.author.more")
+    }
+
+    /// 资料页简介（签名）文本，去掉首尾空白
+    private var bioText: String {
+        (user?.signature ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 头像地址：优先资料接口返回的，退到作者信息里带的头像
+    private var avatarURL: URL? {
+        (user?.avatar ?? author.avatar).flatMap { $0.isEmpty ? nil : URL(string: $0) }
+    }
+
+    private func copyBio() {
+        let text = bioText
+        guard !text.isEmpty else { followMsg = "还没有简介"; return }
+        UIPasteboard.general.string = text
+        followMsg = "简介已复制"
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    private func saveAvatar() async {
+        guard !avatarSaving else { return }
+        guard let url = avatarURL else { followMsg = "还没拿到头像地址"; return }
+        avatarSaving = true
+        defer { avatarSaving = false }
+        do {
+            try await DYSaver.saveImage(url: url)
+            followMsg = "头像已保存到相册"
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } catch {
+            followMsg = "没保存：" + error.localizedDescription
+        }
     }
 
     private func toggleBlock() async {

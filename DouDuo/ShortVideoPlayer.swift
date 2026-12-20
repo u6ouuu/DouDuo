@@ -1345,8 +1345,21 @@ struct PlayerPage: View {
     private func progressBar(_ cur: Double) -> some View {
         let pos = seeking ? seekPreview : cur
         let frac = duration > 0 ? max(0, min(1, pos / duration)) : 0
-        // 不显示时间（拖动时预览气泡里有），只留细进度条
-        return VStack(spacing: 0) {
+        // 进度条上方一行小字显示「当前时间 / 总时长」：和进度条同宽、左右两端对齐；拖动时跟着拖到的位置走
+        return VStack(spacing: 2 * ui) {
+            if duration > 0, duration.isFinite {
+                HStack(spacing: 6) {
+                    Text(fmt(pos))
+                    Spacer(minLength: 8)
+                    Text(fmt(duration))
+                }
+                .font(.system(size: 11 * ui, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white.opacity(seeking ? 1 : 0.8))
+                .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+                .padding(.horizontal, 16 * ui)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     // 平时半透明不挡画面，只有进度条拖动时才变实

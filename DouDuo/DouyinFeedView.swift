@@ -5508,6 +5508,15 @@ struct DYUpstreamVideoPage: View {
         out.append(DYConceptMoreItem(id: "douyin.save", title: saving ? "保存中" : "下载", icon: "arrow.down.to.line") {
             if !saving { save() }
         })
+        out.append(DYConceptMoreItem(id: "douyin.copy.caption", title: "复制文案", icon: "doc.on.doc") {
+            let text = item.desc.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty {
+                onToast?("这条没有文案")
+            } else {
+                UIPasteboard.general.string = text
+                onToast?("已复制文案")
+            }
+        })
         if item.images.isEmpty {
             out.append(DYConceptMoreItem(id: DYVideoFit.moreIdentifier, title: "铺满", icon: "rectangle.expand.vertical",
                                          isOn: autoFit, closes: false) { autoFit.toggle() })
