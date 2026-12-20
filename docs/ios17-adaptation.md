@@ -115,3 +115,13 @@ python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications
    - iOS 17 评论面板不支持下拉关闭：`DYScrollTopObserver` 在 iOS 17 无法读取滚动位置时有意禁用下拉手势，避免误触。
    - `usesClassicComments` / `DYClassicFeedScreen` / `DYVideoOptionsPanel` 等 `#available(iOS 27.1)` 新布局分支在 iOS 17 走成熟的 legacy/upstream 实现，不影响功能。
    - `DYChatOptionsPopover` 等的其余 `.foregroundStyle(.primary)` 在真机已验证可见，保留。
+
+## 八、v4 界面优化（真机反馈：右侧胶囊太挡视频 / 顶栏对齐）
+
+针对「右边胶囊挡住视频、搜索挪顶栏、顶栏视觉对齐」的需求，改了首页（默认 / 简洁 / 极简三种模式的视频页，即 iOS 17 走的 `DYUpstreamVideoPage` 与 `DYUpstreamFeedScreen`）：
+
+1. **右侧长胶囊 → 官方抖音式独立小圆钮列（`DYCircleRailColumn`，`DYRailCapsule.swift`）**：赞 / 评 / 藏 / 转 四颗各自 44pt 圆形玻璃小钮竖排，数字 11pt 贴在各自圆钮正下方（不再撑在胶囊里），组间距 8pt；「更多」保持独立 44pt 圆钮在最下方（组间距 12pt）。背景从一整条 ~290pt 高的深色长条变成一颗颗小圆，视频右边不再被大面积遮住。长按加速、转发气泡锚点、无障碍标识等行为不变。
+2. **数字/尺寸统一常量 `DYDetachedRail`**：`rootActionRail`（简洁 / 极简模式的按钮列 + 顶部模块入口）占位高度改用同一套常量计算（44 + 8 + 列高），模块入口与第一颗赞圆钮间距 8pt，整列底部锚点不变；横屏矮屏圆钮缩到 38pt、间距 4pt。直播频道按钮列（`liveChannelColumn`）同步换成小圆钮。
+3. **搜索从胶囊移到顶栏**：`railSlots` 去掉放大镜一格；顶栏新增「搜索」按钮（`douyin.search.top`）；简洁 / 极简模式没有顶栏，搜索仍可从模块菜单进入，并在「更多」里新增第一项「搜索」。
+4. **右栏下移**：`actionsLift` 从 56pt 改为 0（横屏矮屏仍留 8pt）。之前视频页整列被额外抬高 56pt 顶到画面中部；现在列底部与左下作者 / 文案底边对齐，再叠加少一格、小圆钮更矮，整列顶部比 v3 下移约 150pt。
+5. **顶栏视觉对齐**：原来「关注 / 推荐 / 直播 / 信息 / 头像」各自按内边距宽度排布；现在改成统一等宽格子的居中一行（52 / 48 / 44 / 40pt 四档 `ViewThatFits` 自适应）：`关注 推荐 直播 信息 🔍 头像`，每格 44pt 高触摸区，文字、20pt 线框放大镜、26pt 头像中心落在同一网格与同一水平轴；「信息」未读红点改为贴在文字右上角（不再依赖左右内边距的魔法偏移）。

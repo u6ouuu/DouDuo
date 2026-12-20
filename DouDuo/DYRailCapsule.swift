@@ -140,6 +140,98 @@ struct DYRailColumn: View {
     }
 }
 
+/// 独立小圆钮按钮列（官方抖音式）：每颗按钮在自己 44pt 的圆形玻璃底上，数字缩在各圆钮正下方，
+/// 背景只有一颗颗小圆而不是一整条长胶囊——右侧挡住的画面大幅减少。
+/// 高度统一由 `DYDetachedRail` 给出，首页 `rootActionRail` 的占位高度也用它算，
+/// 保证「模块入口 → 圆钮列 → 更多」的间距和底部锚点严格一致。
+enum DYDetachedRail {
+    static let itemSpacing: CGFloat = 8
+    static let shortItemSpacing: CGFloat = 4
+    static let shortCircle: CGFloat = 38
+    static let labelGap: CGFloat = 1
+    static let labelSize: CGFloat = 11
+    static let shortLabelSize: CGFloat = 10
+    /// 圆钮直径（横屏矮屏缩到 38，整列不顶出屏幕上沿）
+    static func circle(short: Bool) -> CGFloat { short ? shortCircle : DYRailCapsule.width }
+    static func labelHeight(short: Bool) -> CGFloat { short ? 12 : 13 }
+    static func itemSpacing(short: Bool) -> CGFloat { short ? shortItemSpacing : itemSpacing }
+    /// 一颗「圆钮 + 数字」的高度
+    static func itemHeight(short: Bool) -> CGFloat { circle(short: short) + labelGap + labelHeight(short: short) }
+    /// 整列高度：n 颗圆钮 + 间距 + 组间距 + 下方「更多」圆钮
+    static func columnHeight(slots: Int, short: Bool, groupSpacing: CGFloat) -> CGFloat {
+        let n = CGFloat(max(slots, 1))
+        return n * itemHeight(short: short) + (n - 1) * itemSpacing(short: short) + groupSpacing + DYRailCapsule.width
+    }
+}
+
+struct DYCircleRailColumn: View {
+    let slots: [DYRailSlot]
+    var blocksTap: () -> Bool = { false }
+    var boost: DYBoostControl? = nil
+    @Environment(\.appTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.verticalSizeClass) private var vSize
+    private var short: Bool { vSize == .compact }
+    private var circle: CGFloat { DYDetachedRail.circle(short: short) }
+
+    var body: some View {
+        VStack(spacing: DYDetachedRail.itemSpacing(short: short)) {
+            ForEach(slots.indices, id: \.self) { i in item(slots[i]) }
+        }
+        .frame(width: DYRailCapsule.columnWidth)
+    }
+
+    @ViewBuilder
+    private func item(_ slot: DYRailSlot) -> some View {
+        let button = Button(action: { if !blocksTap() { slot.action() } }) {
+            VStack(spacing: DYDetachedRail.labelGap) {
+                glyph(slot)
+                    .frame(width: circle, height: circle)
+                    .contentShape(Circle())
+                    .ddMediaGlassCircle()
+                if !slot.text.isEmpty {
+                    Text(slot.text)
+                        .font(.system(size: short ? DYDetachedRail.shortLabelSize : DYDetachedRail.labelSize,
+                                      weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(theme.media.onMedia.color(for: scheme).opacity(0.95))
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .frame(height: DYDetachedRail.labelHeight(short: short))
+                }
+            }
+            .frame(width: DYRailCapsule.columnWidth)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(slot.id)
+        if let boost {
+            button.modifier(DYHoldBoost(control: boost)).modifier(DYRailSlotLabel(label: slot.label))
+                .modifier(DYRailSlotFrame(onFrame: slot.onFrame))
+        } else {
+            button.modifier(DYRailSlotLabel(label: slot.label)).modifier(DYRailSlotFrame(onFrame: slot.onFrame))
+        }
+    }
+
+    @ViewBuilder
+    private func glyph(_ slot: DYRailSlot) -> some View {
+        switch slot.glyph {
+        case .fit(let inward):
+            DYFitCornerGlyph(inward: inward)
+                .stroke(slot.tint, style: StrokeStyle(lineWidth: theme.media.actionGlyphStroke, lineCap: .round, lineJoin: .round))
+                .frame(width: glyphSize(slot), height: glyphSize(slot))
+        case .symbol(let name):
+            Image(systemName: name)
+                .font(.system(size: glyphSize(slot), weight: .regular, design: .rounded))
+                .foregroundStyle(slot.tint)
+        }
+    }
+
+    /// 圆钮内图标比长胶囊时代小一号（25pt），圆内留白更透气
+    private func glyphSize(_ slot: DYRailSlot) -> CGFloat {
+        (short ? 22 : 25) * slot.iconScale
+    }
+}
+
 private struct DYRailCapsuleBackground: ViewModifier {
     let concept: Bool
     func body(content: Content) -> some View {
