@@ -898,7 +898,11 @@ struct DYMessagesScreen: View {
                         }
                         if navigation.isChat {
                             if #unavailable(iOS 27.1) {
-                                ToolbarItem(placement: .primaryAction) { chatOptionsButton }
+                                // 右上角：头像胶囊（原左上角浮层）紧挨在「···」左边
+                                ToolbarItemGroup(placement: .primaryAction) {
+                                    chatToolbarHeader
+                                    chatOptionsButton
+                                }
                             }
                         }
                     }
@@ -1768,6 +1772,18 @@ struct DYMessagesScreen: View {
         }
     }
 
+    /// 右上角导航栏里的好友头像胶囊：头像 + 昵称（+ 火花 + 箭头），点开好友主页。
+    @ViewBuilder
+    private var chatToolbarHeader: some View {
+        if let row = selectedChat {
+            let author: DYAweme.Author? = row.kind == 1 && !(row.sec ?? "").isEmpty
+                ? .init(name: row.name, avatar: row.avatar, secUid: row.sec) : nil
+            DYChatHeader(row: row, maximumWidth: 188,
+                         onProfile: author.map { target in { chatAuthor = target } })
+                .tint(.primary)
+        }
+    }
+
     private var chatOptionsButton: some View {
         Button("更多", systemImage: "ellipsis") { showChatOptions = true }
             .tint(.primary)
@@ -2208,7 +2224,7 @@ struct DYMessagesScreen: View {
             if showsNativeChat, navigation.isChat, let row = selectedChat {
                 Color.ddMessageChatBackground
                 DYNativeChatView(model: nativeChat, row: row,
-                    topInset: messageTopInset + 72,
+                    topInset: messageTopInset + 10,
                     bottomInset: max(composerBarHeight, composer.height) + composer.bottomInset + 12 + chatKeyboardOverlap,
                     onVideo: { id in openSharedVideo(id) },
                     onPhoto: { urls, i in photo = DYPhotoViewerTarget(urls: urls, start: i) },
@@ -2239,14 +2255,6 @@ struct DYMessagesScreen: View {
                 }
                 .transition(.opacity)
                 .allowsHitTesting(true)
-            }
-            if navigation.isChat, let row = selectedChat {
-                let author: DYAweme.Author? = row.kind == 1 && !(row.sec ?? "").isEmpty
-                    ? .init(name: row.name, avatar: row.avatar, secUid: row.sec) : nil
-                DYChatHeader(row: row, maximumWidth: max(160, messageSize.width - (sidebarVisible ? sidebarWidth : 0) - 24),
-                    onProfile: author.map { target in { chatAuthor = target } })
-                .padding(12)
-                .padding(.top, messageTopInset)
             }
         }
         .overlay(alignment: .bottom) {

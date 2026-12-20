@@ -1,5 +1,28 @@
 import SwiftUI
 
+/// 双击视频画面时做什么（设置 → 播放 → 双击屏幕）。存在 UserDefaults，播放页实时生效。
+/// 默认：打开评论区（同时关掉双击点赞，避免看视频时误触点赞）。
+enum DYDoubleTapAction: String, CaseIterable, Identifiable {
+    case comments, like, none
+    static let storageKey = "dy_double_tap_action_v1"
+    static var standard: DYDoubleTapAction { .comments }
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .comments: return "打开评论"
+        case .like: return "点赞"
+        case .none: return "不响应"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .comments: return "双击视频打开评论区，不再双击点赞"
+        case .like: return "恢复官方行为：双击点赞（带红心动画）"
+        case .none: return "双击画面不做任何事（评论改点按钮进）"
+        }
+    }
+}
+
 /// 完整设置页：「更多 → 设置」点进来。行样式与 GuoDuo 一致：苹果设置同款分组定色图标块、绿色开关 + 标题 / 小字说明 + 右侧控件。
 /// 当前视频相关的操作（转发 / 不感兴趣 / 下载 / 倍速 / 静音 / 听书 / 自动连播 / 发弹幕）和铺满宽度都在播放页菜单，这里不重复。
 struct DYSettingsScreen: View {
@@ -25,6 +48,7 @@ struct DYSettingsScreen: View {
     @AppStorage(DYDanmakuEntry.key) private var danmakuEntryOn = DYDanmakuEntry.defaultOn
     @AppStorage(DYNavTint.key) private var navTint = DYNavTint.black.rawValue
     @AppStorage(DYLaunchMute.key) private var launchMuted = false
+    @AppStorage(DYDoubleTapAction.storageKey) private var doubleTapAction = DYDoubleTapAction.comments.rawValue
     @AppStorage(DYHashtagFilter.storageKey) private var blockedHashtags = ""
     @AppStorage(DYFeedExtras.liveKey) private var feedLive = true
     @AppStorage(DYFeedExtras.adKey) private var feedAds = true
@@ -161,6 +185,16 @@ struct DYSettingsScreen: View {
                     DDSettingRow(icon: "speaker.slash.fill", tint: DDSettingTint.orange, title: "打开时默认静音", subtitle: "不打断正在放的音乐") {
                         Toggle("打开时默认静音", isOn: $launchMuted).labelsHidden().tint(Color(uiColor: .systemGreen))
                             .accessibilityIdentifier("settings.launch.muted")
+                    }
+                    DDSettingRow(icon: "hand.tap.fill", tint: DDSettingTint.orange, title: "双击屏幕",
+                                 subtitle: (DYDoubleTapAction(rawValue: doubleTapAction) ?? .standard).subtitle) {
+                        Picker("双击屏幕", selection: $doubleTapAction) {
+                            ForEach(DYDoubleTapAction.allCases) { a in
+                                Text(a.title).tag(a.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .accessibilityIdentifier("settings.doubleTap")
                     }
                     DDSettingRow(icon: "pip.enter", tint: DDSettingTint.orange, title: "离开应用时自动画中画") {
                         Toggle("离开应用时自动画中画", isOn: $autoPiP).labelsHidden().tint(Color(uiColor: .systemGreen))

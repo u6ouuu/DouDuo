@@ -13,7 +13,7 @@ struct DDColor {
 enum DDFontSize { case caption, body, headline, title, displayLarge, splash }
 
 struct DDTheme {
-    static let sheetCornerRadius: CGFloat = 32
+    static let sheetCornerRadius: CGFloat = 20   // v6：原 32 太圆，评论/分享/更多面板统一收小
     static let shareSheetHeight: CGFloat = 300
 
     struct Media {

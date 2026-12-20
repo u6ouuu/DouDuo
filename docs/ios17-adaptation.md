@@ -134,3 +134,25 @@ python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications
    - **复制简介**：复制资料页简介（签名）全文，下方橙字提示「简介已复制」；简介为空时不可点。
    - **保存头像**：下载头像原图（`DYSaver.saveImage(url:)`，走与视频保存相同的相册权限与媒体请求头）存入相册，提示「头像已保存到相册」。
    - **拉黑 / 解除拉黑**：仅别人的主页显示（`canBlock`），逻辑不变，与上面两项之间加分割线。
+
+## 十、v6 交互与评论面板重做
+
+1. **聊天页头像胶囊移到右上角**（`DYChatHeader.swift`、`DouyinMessages.swift`）：
+   - 原 `chatPane` 左上角浮层（`.padding(.top, messageTopInset)`）里的「头像 + 昵称 + 箭头」胶囊会压住第一条消息；删掉该浮层，改为导航栏 `ToolbarItemGroup(placement: .primaryAction)`，紧挨在右上角「···」左边显示（`chatToolbarHeader` + `chatOptionsButton`）。
+   - 胶囊改紧凑尺寸（头像 30pt、文字 `subheadline semibold`、昵称最多 112pt 省略号、总高约 40pt）以适配 44pt 导航栏；名字为空时兜底显示「聊天」，`accessibilityIdentifier("douyin.messages.chat.header")` 保持不变；外层 `.tint(.primary)` 避免被导航栏染蓝。
+   - 原生聊天记录顶部留白从 `messageTopInset + 72` 收回到 `messageTopInset + 10`（胶囊不再浮在消息上）。
+2. **评论面板圆角收小**（`Theme.swift`）：`DDTheme.sheetCornerRadius` 32 → 20，评论 / 分享 / 更多面板顶部统一用这个值。
+3. **评论面板重做**（`DouyinFeedView.swift` → `DYCommentPanel`，iOS 17 走 `upstreamBody`）：
+   - **面板头** `upstreamHeader`：顶部加 36×4pt 小拖条（可按住下拉关闭，复用 `DYPanelDismissGesture`），标题 16pt semibold，关闭键改为 34pt 圆形灰底按钮（42pt 点击区）；分割线换成 0.5pt、10% 透明度的细线，不再用系统 `Divider` 在玻璃上发白。
+   - **底部输入栏重排**：去掉 `@` 按钮（点了艾特的是评论里的人，不是好友）；左侧「表情」「图片」统一 34×40pt 点击区 + 19pt 图标；输入框胶囊加高到 40pt、左右 14pt 内边距、10% 底色 + 1pt 描边（聚焦时描边变主题色），「收起键盘」按钮移到胶囊内部右侧（不再单独占一列）；发送键做成 38pt 圆形：有内容时主题色实底 + 白纸飞机，无内容时淡灰实底，发送中转圈。
+   - **修 bug：输入栏贴底压 Home 条**。iOS 17 分支原来 `.padding(.bottom, 8)` 无视底部安全区，现统一 `max(10, bottomSafeArea + 6)`（约 40pt），不再和 Home 指示条重叠。
+   - 回复提示行改成胶囊小条（带回车箭头图标 + 取消按钮）。
+4. **输入法打「@」弹出最近联系的好友**（`mentionQuery` / `mentionPanel` / `loadRecentFriends`）：
+   - 监听输入框文本：最后一个 `@` 之后还没空格 / 换行且不超过 16 个字符时，输入栏上方出现「最近联系」卡片（横滑 46pt 圆头像 + 昵称，最多 24 人）；可继续打字按昵称过滤；点人后把 `@xx` 替换为 `@昵称 ` 并自动收起、保持键盘聚焦；删掉 `@` 或选中后 `mentionQuery` 变 nil 自动消失。表情面板打开时自动收起表情。
+   - 数据源：先 `DYMessageCache.shared.prepare()`，有登录会话时用 `DYNativeConversationSync.read(...)` 取私信会话里最近聊过的单聊好友（`kind == 1 && !stranger`，已按最近消息时间倒序，按会话 id 去重）；拿不到或未登录再退回 `bridge.followingUsers()`（「我关注的人」）；仍为空则显示提示文字。原「评论区作者」回退候选删除。
+   - `accessibilityIdentifier`：卡片容器 `douyin.comment.at`（原 @ 按钮的 id 改名给卡片），每个候选 `douyin.comment.mention`。
+5. **视频页：评论键从圆钮列去掉 + 双击画面打开评论**（`DouyinFeedView.swift` → `DYUpstreamVideoPage`、`DYDetachedRail.columnHeight`）：
+   - `railSlots` 删除 `douyin.comments` 一格，圆钮列只剩 赞 / 藏 / 转 三颗 + 下方「更多」；`rootActionRail` 占位高度 `columnHeight(slots:)` 4 → 3（直播频道列原本就是 3 颗，两个频道占位一致，切模块不位移）。
+   - 双击手势回调改走 `handleDoubleTap()`：按设置执行，默认调用 `onComments()` 打开评论区（不再点赞、不闪红心）。
+6. **新设置项「双击屏幕」**（`DYSettingsScreen.swift` → 设置 → 播放）：`DYDoubleTapAction`（`UserDefaults` key `dy_double_tap_action_v1`），三选一：`打开评论`（默认）/ `点赞`（恢复官方双击点赞 + 红心动画）/ `不响应`；行副标题实时显示当前行为说明，`accessibilityIdentifier("settings.doubleTap")`。
+7. **其他小优化**：评论区标题 / 报错 / 提示文字在深色玻璃上的对比度按 `ddSecondaryLabel/ddTertiaryLabel` 统一；发送按钮、图标键都有明确无障碍标签；`DYUpstreamVideoPage` 内两处双击回调（播放器与图集）统一走 `handleDoubleTap()`。
