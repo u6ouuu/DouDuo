@@ -1,0 +1,101 @@
+# iOS 17 适配说明
+
+本仓库基于上游 `81199000/DouDuo`（MARKETING_VERSION 3.1.0 / build 159）做了 **源码级 iOS 17 适配**：
+`deployment target` 从 iOS 26.0 降到 17.0，iOS 18 / 26 / 27 才有的 API 统一收敛到兼容层 `DouDuo/DDCompat.swift`，
+在 iOS 18+ 上保持原行为，在 iOS 17 上走降级实现。
+
+> 说明：本适配在 Linux 环境完成，**无法在本机用 Xcode 编译验证**，属于静态适配；编译时若遇到个别签名/类型问题，
+> 按 Xcode 报错微调即可（改动点都集中在 `DDCompat.swift` 与下列文件）。
+
+## 一、工程配置
+
+| 文件 | 改动 |
+| --- | --- |
+| `project.yml` | `deploymentTarget: iOS "26.0"` → `"17.0"` |
+| `DouDuo.xcodeproj/project.pbxproj` | 两处 `IPHONEOS_DEPLOYMENT_TARGET = 26.0` → `17.0`；把新增的 `DDCompat.swift` 注册进 app target 的 Sources |
+| `README.md` / `.github/workflows/build-unsigned.yml` | 文案与注释同步为「最低 iOS 17；仍用 Xcode 27 镜像编译」 |
+
+> 注意：代码里仍保留了 `if #available(iOS 27.1, *) { … }` 等分支，分支内引用了 iOS 27 SDK 的符号
+> （`reservedRegions`、`DeviceHinge`、`toolbarVerticalBehavior`、`toolbarMinimizationBehavior` 等）。
+> 因此 **仍然要求 Xcode 27（iOS 27 SDK）编译**；运行时 iOS 17–27.0 不会进入这些分支。
+> 如果想用 Xcode 26 及更低的 Xcode，需要另外把这批 27.1 专属视图整段删掉，本适配未做该裁剪。
+
+## 二、新增兼容层：`DouDuo/DouDuo/DDCompat.swift`
+
+| 符号 | iOS 26+ / iOS 18+ 走系统实现 | iOS 17 降级实现 |
+| --- | --- | --- |
+| `DDGlass`（`.regular` / `.clear` / `.identity`，`.tint(_:)`、`.interactive(_:)`） | 包装系统 `Glass` | 纯数据占位，配合下面 modifier 使用 |
+| `View.ddGlassEffect(_:in:)` | `glassEffect` | `.background { 形状内 .ultraThinMaterial + tint 叠加 }`；`.identity` 不加底 |
+| `dyScrollEdgeEffectHidden(_:for:)` | `scrollEdgeEffectHidden` | no-op |
+| `dyToolbarVisibility(_:for:)` | `toolbarVisibility`（iOS 18） | 旧 `.toolbar(_:for:)` |
+| `dyToolbarBackgroundVisibility(_:for:)` | `toolbarBackgroundVisibility`（iOS 18） | `.toolbarBackground(_:for:)`，单/双 placement 两个重载 |
+| `dyToolbarMinimizationNever(for:)` | `toolbarMinimizationBehavior(.never, for:)`（iOS 27） | no-op |
+| `dyOnScrollPhaseChange(_:)` | `onScrollPhaseChange`（iOS 18） | no-op（调用处另加手势兜底） |
+| `dyUserScrollFallback(_:)` | no-op | `simultaneousGesture(DragGesture(minimumDistance: 5).onChanged { … onInteract() })` |
+| `DDMutex<Value>` | — | `NSLock` 实现的 `withLock`，替代 iOS 18 才有的 `Synchronization.Mutex` |
+| `DYGlassProminentButtonStyle` | `.buttonStyle(.glassProminent)` | `.buttonStyle(.borderedProminent)` |
+| `Color.ddMix(with:by:)` | `Color.mix(with:by:)`（iOS 18） | 通过 `UIColor` 分量线性插值 |
+
+## 三、逐文件改动
+
+- **玻璃效果** `.glassEffect(` → `.ddGlassEffect(`（共 32 处）：
+  `DYChatComposer.swift`、`DYChatHeader.swift`、`DYConceptChrome.swift`、`DYMoreBubble.swift`、`DYNavTint.swift`、
+  `DYOfflineDownloadScreen.swift`、`DYForwardFeedback.swift`、`DYNavigationDock.swift`、`DouyinDuoLayout.swift`、
+  `DouyinExtras.swift`、`DYFeedPager.swift`、`DYSearchPresentation.swift`、`DYStorageScreen.swift`、`DouyinFeedView.swift` 等。
+- **滚动边缘效果** `.scrollEdgeEffectHidden(` → `.dyScrollEdgeEffectHidden(`（5 处）：`DYOfflineDownloadScreen.swift`、`DYStorageScreen.swift`、`DouyinFeedView.swift` 等。
+- **工具栏可见性** `.toolbarVisibility(` / `.toolbarBackgroundVisibility(` → `.dyToolbarVisibility(` / `.dyToolbarBackgroundVisibility(`（4 + 5 处）：`DYNavigationDock.swift`、`DouyinExtras.swift`、`DouyinFeedView.swift` 等。
+- **`DouyinFeedView.swift`**：`.toolbarMinimizationBehavior(.never, for: .navigationBar)` → `.dyToolbarMinimizationNever(for: .navigationBar)`；并把 iOS 18 的新式 `Tab("…", systemImage:value:)` 拆成 `systemTabView` 的 `if #available(iOS 18.0, *)` 分支与老式 `TabView + .tabItem + .tag + .badge` 分支（`mineTab`/`messagesTab`/`homeTab` 内容完全复用）。
+- **`DYMessageLayoutProbe.swift`、`DYForwardLayoutProbe.swift`**（仅 DEBUG）：调试用 `TabView` 同样加 iOS 18 新式 / 老式两套分支。
+- **`DYStorageScreen.swift`**：`.buttonStyle(.glassProminent)` → `.modifier(DYGlassProminentButtonStyle())`。
+- **`DYCacheLimit.swift`、`DouyinVideoCache.swift`**：去掉 `import Synchronization`，`Mutex(...)` → `DDMutex(...)`（两处只用了 `withLock`）。
+- **`DYVideoOptionsPanel.swift`**：`.onScrollGeometryChange(for: Bool.self) { … } action: { _, atTop in … }`（双参版本需 iOS 18）→ `.modifier(DYScrollTopObserver(atTop: $listAtTop))`（复用 `DouyinDuoLayout.swift` 里已有的结构体）。
+- **`DYFeedPager.swift`**：`.onScrollPhaseChange` → `.dyOnScrollPhaseChange`；在其已有的 `simultaneousGesture(DragGesture(...))` 里加 iOS 17 兜底（拖动时置 `scrollMoving = true`，松手 300ms 后复位）。
+- **`DouyinExtras.swift`、`DYSearchPresentation.swift`**：`.onScrollPhaseChange` 改为 `.dyOnScrollPhaseChange` 后追加 `.dyUserScrollFallback { … }`（iOS 17 用拖动识别 `userScrolled`）。
+- **`DYSearchPresentation.swift`**：`accent.mix(with: .white, by: 0.4)` → `accent.ddMix(with: .white, by: 0.4)`。
+
+### 核对后确认无需改动（iOS 17 可用）
+
+`onGeometryChange(for:of:action:)` 单参版本（iOS 16+，工程 26 处均为单参）、`@Entry`（Xcode 16+ 编译，运行时 iOS 13+）、
+`MainActor.assumeIsolated`、`Task.sleep(for:)`、`ContinuousClock`、`OSAllocatedUnfairLock`、`scrollPosition(id:)`、
+`scrollTargetBehavior/Layout`、`containerRelativeFrame`、`sensoryFeedback`、`contentTransition`、`symbolEffect`（iOS 17）、
+`Button("…", systemImage:)`（iOS 17）、`.toolbarColorScheme`、`.presentationBackground/…`（iOS 16）等。
+`reservedRegions`/`DeviceHinge`/`onHingeChange`/`toolbarVerticalBehavior` 等 iOS 27.1 符号均已在原有 `@available(iOS 27.1, *)` 或 `if #available(iOS 27.x, *)` 保护内。
+
+## 四、如何编译出 IPA
+
+### 方式 A：GitHub Actions（最省事）
+
+1. 把本目录推到你自己 fork 的仓库（或用 GitHub CLI：`gh repo fork 81199000/DouDuo --clone=false` 后推送）。
+2. 仓库 **Actions → Build unsigned IPA → Run workflow**。
+3. 等约 20–30 分钟（首次要下载 VLCKit），在 workflow 的 **Artifacts** 里下载未签名 IPA。
+4. 用 Sideloadly / 爱思助手 / 一键签 等工具用你自己的 Apple ID 签名安装到 iOS 17 设备。
+
+### 方式 B：本机 Mac（Xcode 27）
+
+```bash
+# 1) 下载 VLCKit（约 1GB，只需一次）
+sh scripts/fetch-vlckit.sh
+
+# 2) 如改过 project.yml 可重新生成工程（可选，仓库里的 .xcodeproj 已改好）
+xcodegen generate
+
+# 3) 归档未签名包
+xcodebuild -project DouDuo.xcodeproj -scheme DouDuo -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -archivePath build/DouDuo.xcarchive -derivedDataPath build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+  CODE_SIGN_ENTITLEMENTS="" DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" archive
+
+# 4) 打包成 IPA
+python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications/DouDuo.app build/ipa
+```
+
+产物在 `build/ipa/` 下，签名安装方式同上。
+
+## 五、已知限制
+
+- 未做真机/模拟器编译验证；如编译报错，优先看 `DDCompat.swift` 里的签名（如 `ddGlassEffect` 的泛型约束、`dyToolbarBackgroundVisibility` 的 placement 参数类型）。
+- `.ddGlassEffect` 在 iOS 17 上用 `ultraThinMaterial` 近似液态玻璃，视觉与 iOS 26 原生 `glassEffect` 有差异（无高光描边/折射），但可读性与层级保留。
+- `dyOnScrollPhaseChange` 在 iOS 17 上为空实现，相关逻辑由 `DYFeedPager` 的手势兜底与 `dyUserScrollFallback` 补偿。
+- 顶部/底部滚动渐隐（`scrollEdgeEffectHidden`）在 iOS 17 上不生效。
+- `.tabBar` 相关的 `toolbarVisibility/.toolbarBackgroundVisibility` 在 iOS 17 上退化为旧版 `.toolbar(_:for:)`/`.toolbarBackground(_:for:)`，仅影响经典底栏隐藏逻辑。
