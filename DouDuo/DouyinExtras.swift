@@ -996,7 +996,6 @@ enum DYDanmakuPolicy {
             top = max(height * fracTop, 44)
             bottom = min(height, top + height * fracHeight)
         case .top:
-        case .top:
             top = safeTop; bottom = height / 3
         case .middle:
             top = max(safeTop, height * 0.36); bottom = height * 0.66
