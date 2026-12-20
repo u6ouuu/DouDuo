@@ -346,7 +346,7 @@ struct DYConceptNavCapsule: View {
         .padding(onLeft ? .leading : .trailing, DYConceptMetrics.bubbleTail)
         .frame(width: DYConceptMetrics.moreTile * 3 + 6 * 2 + 28 + DYConceptMetrics.bubbleTail)
         .ddGlassEffect(.regular.tint(Color.black.opacity(0.6)),
-                     in: DYSpeechBubble(radius: 26, tail: DYConceptMetrics.bubbleTail,
+                     in: DYSpeechBubble(radius: 20, tail: DYConceptMetrics.bubbleTail,
                                         tailBottom: DYConceptMetrics.bubbleTailBottom, tailOnLeading: onLeft))
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
@@ -837,7 +837,7 @@ struct DYConceptShareBubble: View {
                 panel
                     .padding(.trailing, tail)
                     .ddGlassEffect(.regular.tint(Color.black.opacity(0.6)),
-                                 in: DYSpeechBubble(radius: 26, tail: tail, tailBottom: tailBottom))
+                                 in: DYSpeechBubble(radius: 20, tail: tail, tailBottom: tailBottom))
                     .environment(\.colorScheme, .dark)
                     .scaleEffect(DYConceptMetrics.forwardBubbleScale, anchor: UnitPoint(x: 1, y: 1))
                     .padding(.trailing, max(0, geo.size.width - a.minX + 2))

@@ -130,7 +130,7 @@ struct DYMoreBubbleView: View {
         .padding(14)
         .padding(.trailing, tail)
         .ddGlassEffect(.regular.tint(Color.black.opacity(0.6)),
-                     in: DYSpeechBubble(radius: 26, tail: tail, tailBottom: tailBottom))
+                     in: DYSpeechBubble(radius: 20, tail: tail, tailBottom: tailBottom))
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("douyin.morePanel")
@@ -272,7 +272,7 @@ struct DYUpstreamMoreSheet: View {
                 sheetButton(item, height: 76) {
                     VStack(spacing: 8) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 22, weight: .medium))
+                            .font(.system(size: 22, weight: .regular))
                             .foregroundStyle(color(item))
                         Text(item.title)
                             .font(.system(size: 13, weight: .medium))
@@ -295,7 +295,7 @@ struct DYUpstreamMoreSheet: View {
                 sheetButton(item, height: 88) {
                     VStack(spacing: 8) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 23, weight: .medium))
+                            .font(.system(size: 23, weight: .regular))
                             .foregroundStyle(color(item))
                         Text(item.title)
                             .font(.system(size: 13, weight: .medium))
@@ -316,7 +316,7 @@ struct DYUpstreamMoreSheet: View {
             if speedItem != nil {
                 HStack(spacing: 8) {
                     Image(systemName: "speedometer")
-                        .font(.system(size: 19, weight: .medium))
+                        .font(.system(size: 19, weight: .regular))
                         .foregroundStyle(.white)
                         .frame(width: 26)
                     Text("倍速")
@@ -348,7 +348,7 @@ struct DYUpstreamMoreSheet: View {
                 sheetButton(item, height: 50) {
                     HStack(spacing: 12) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 19, weight: .medium))
+                            .font(.system(size: 19, weight: .regular))
                             .foregroundStyle(.white)
                             .frame(width: 26)
                         Text(item.title)

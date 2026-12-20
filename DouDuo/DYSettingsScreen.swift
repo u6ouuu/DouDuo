@@ -105,6 +105,13 @@ struct DYSettingsScreen: View {
                         Toggle("胶囊靠左", isOn: $capsuleLeft).labelsHidden().tint(Color(uiColor: .systemGreen))
                             .accessibilityIdentifier("settings.capsuleLeft")
                     }
+                    NavigationLink {
+                        DYTopBarLayoutScreen()
+                    } label: {
+                        DDSettingRow(icon: "menubar.rectangle", tint: DDSettingTint.gray, title: "顶栏布局",
+                                     subtitle: "自定义顶栏按钮的显示与顺序") { EmptyView() }
+                    }
+                    .accessibilityIdentifier("settings.topBarLayout")
                 } header: { Text("界面") }
 
                 if DDChromeMode.isConceptRail(chromeMode) {
@@ -534,8 +541,6 @@ struct DDAboutScreen: View {
             } header: { Text("版本信息") } footer: {
                 Text("本包是非官方的 iOS 17 适配版：在原版 \(DDAppVersion.display) 基础上做了向下兼容和体验调整。版本号沿用原版未改，适配进度用单独的 \(DDAdaptation.release) 标记。")
             }
-            // 关注我们 / 我们的其他 App 等：内容从官网 oneduo.app/about/about.json 拉
-            ODAboutSections(app: "douduo")
             Section {
                 Button { showNotes = true } label: {
                     DDSettingRow(icon: "sparkles", tint: DDSettingTint.blue, title: "原版更新内容",
@@ -585,6 +590,7 @@ struct DDAboutScreen: View {
                 }
             }
             .presentationDetents([.medium, .large])
+            .presentationCornerRadius(20)
         }
     }
 
@@ -701,5 +707,63 @@ private struct DYDanmakuBandEditor: View {
             .frame(width: w, height: h)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
+    }
+}
+
+
+// MARK: - v9 自定义顶栏布局
+
+private struct DYTopBarLayoutScreen: View {
+    @AppStorage(DYTopBarLayout.key) private var raw = DYTopBarLayout.defaultRaw
+    @State private var left: [String] = DYTopBarLayout.leftAll
+    @State private var right: [String] = DYTopBarLayout.rightAll
+    @State private var hidden: Set<String> = []
+    @State private var loaded = false
+    @State private var editMode: EditMode = .active
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(left, id: \.self) { id in row(id) }
+                    .onMove { from, to in left.move(fromOffsets: from, toOffset: to); save() }
+            } header: { Text("左侧") } footer: { Text("长按右侧排序按钮拖动调整顺序；关闭开关隐藏该项（全部隐藏时自动保留「推荐」）。") }
+
+            Section {
+                ForEach(right, id: \.self) { id in row(id) }
+                    .onMove { from, to in right.move(fromOffsets: from, toOffset: to); save() }
+            } header: { Text("右侧") }
+
+            Section {
+                Button("恢复默认") {
+                    left = DYTopBarLayout.leftAll
+                    right = DYTopBarLayout.rightAll
+                    hidden = []
+                    save()
+                }
+                .accessibilityIdentifier("settings.topBarLayout.reset")
+            }
+        }
+        .environment(\.editMode, $editMode)
+        .navigationTitle("顶栏布局")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            guard !loaded else { return }
+            let p = DYTopBarLayout.parse(raw)
+            left = p.left; right = p.right; hidden = p.hidden; loaded = true
+        }
+    }
+
+    private func row(_ id: String) -> some View {
+        Toggle(isOn: Binding(get: { !hidden.contains(id) }, set: { on in
+            if on { hidden.remove(id) } else { hidden.insert(id) }
+            save()
+        })) {
+            Label(DYTopBarLayout.titles[id] ?? id, systemImage: DYTopBarLayout.icons[id] ?? "circle")
+        }
+        .accessibilityIdentifier("settings.topBarLayout.\(id)")
+    }
+
+    private func save() {
+        raw = DYTopBarLayout.encode(left: left, right: right, hidden: hidden)
     }
 }

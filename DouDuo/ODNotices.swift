@@ -173,6 +173,7 @@ struct ODNoticeHost: ViewModifier {
             .sheet(item: $store.popup) { n in
                 ODNoticePopup(notice: n, accent: accent)
                     .presentationDetents([.medium, .large])
+                    .presentationCornerRadius(20)
                     .presentationDragIndicator(.visible)
             }
     }

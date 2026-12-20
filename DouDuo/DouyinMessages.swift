@@ -2779,6 +2779,7 @@ struct DYNoticeListScreen: View {
                 DYAuthorScreen(bridge: bridge, author: a, onWeb: onWeb)
             }
             .presentationDetents([.medium, .large])
+            .presentationCornerRadius(20)
             .presentationBackground(Color.ddBackground)
         }
         .sheet(item: Binding(get: { diggList.map { DYMoveRequest(ids: [$0]) } }, set: { diggList = $0?.ids.first })) { r in
@@ -4100,7 +4101,7 @@ struct DYForwardScreen: View {
                         GeometryReader { p in Color.clear.preference(key: DYForwardBubbleHeightKey.self, value: p.size.height) }
                     }
                     .ddGlassEffect(.regular.tint(Color.black.opacity(0.6)),
-                                 in: DYSpeechBubble(radius: 26, tail: tail, tailBottom: tailBottom))
+                                 in: DYSpeechBubble(radius: 20, tail: tail, tailBottom: tailBottom))
                     // 弹出：从分享键那里过冲回弹；收回：快速缩回分享键
                     .scaleEffect((bubbleShown ? 1 : 0.1) * k, anchor: UnitPoint(x: 1, y: h > 0 ? min(1, max(0, 1 - tailBottom / h)) : 1))
                     .opacity(bubbleShown ? 1 : 0)

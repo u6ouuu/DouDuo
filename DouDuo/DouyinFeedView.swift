@@ -2084,6 +2084,43 @@ extension EnvironmentValues {
 }
 
 
+/// v9：顶栏自定义布局（设置 → 顶栏布局）。存 `左侧顺序|右侧顺序|隐藏id`，隐藏项保留位置。
+enum DYTopBarLayout {
+    static let key = "dy_topbar_layout_v1"
+    static let leftAll = ["follow", "recommend", "live", "messages"]
+    static let rightAll = ["search", "mine"]
+    static let defaultRaw = "follow,recommend,live,messages|search,mine|"
+    static let titles: [String: String] = [
+        "follow": "关注", "recommend": "推荐", "live": "直播", "messages": "信息",
+        "search": "搜索", "mine": "我的（头像）"
+    ]
+    static let icons: [String: String] = [
+        "follow": "person.2", "recommend": "play.square", "live": "dot.radiowaves.left.and.right",
+        "messages": "bell", "search": "magnifyingglass", "mine": "person.crop.circle"
+    ]
+    static func parse(_ raw: String) -> (left: [String], right: [String], hidden: Set<String>) {
+        let parts = raw.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        var left = (parts.count > 0 ? parts[0] : "").split(separator: ",").map(String.init).filter { leftAll.contains($0) }
+        var right = (parts.count > 1 ? parts[1] : "").split(separator: ",").map(String.init).filter { rightAll.contains($0) }
+        let hidden = Set((parts.count > 2 ? parts[2] : "").split(separator: ",").map(String.init))
+        for id in leftAll where !left.contains(id) { left.append(id) }
+        for id in rightAll where !right.contains(id) { right.append(id) }
+        return (left, right, hidden)
+    }
+    static func encode(left: [String], right: [String], hidden: Set<String>) -> String {
+        left.joined(separator: ",") + "|" + right.joined(separator: ",") + "|" + hidden.sorted().joined(separator: ",")
+    }
+    static func visibleLeft(_ raw: String) -> [String] {
+        let p = parse(raw)
+        let visible = p.left.filter { !p.hidden.contains($0) }
+        return visible.isEmpty ? ["recommend"] : visible
+    }
+    static func visibleRight(_ raw: String) -> [String] {
+        let p = parse(raw)
+        return p.right.filter { !p.hidden.contains($0) }
+    }
+}
+
 struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     init(bridge: DouyinBridge, feed: DYFeedModel) {
         self.bridge = bridge
@@ -2173,6 +2210,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     @State private var followCurrentID: String?
     /// 半折叠/合屏：顶栏要整体左移躲开前摄挖孔，间距也收紧（默认模式用）
     @State private var topNudge: CGFloat = 0
+    @AppStorage(DYTopBarLayout.key) private var topBarLayoutRaw = DYTopBarLayout.defaultRaw
     /// 默认模式顶栏的垂直位置：
     /// - Duo 内屏：0，与系统时间同一行；Duo 外屏：-80，贴物理屏顶（外屏窗口内容区比物理顶端低约 80pt）
     /// - 其他 iPhone / iPad：放到顶部安全区下沿，避开状态栏和灵动岛
@@ -2866,6 +2904,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                 DYAuthorScreen(bridge: bridge, author: a, onWeb: { u in web = DYWebTarget(url: u) })
             }
                 .presentationDetents([.medium, .large])
+                .presentationCornerRadius(20)
                 .presentationBackground(Color.ddBackground)
         }
 
@@ -2896,95 +2935,112 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     /// `spacing` 控制组内间距、`side` 控制左右边距，窄屏自动收紧。
     private func topBarRow(spacing: CGFloat, side: CGFloat) -> some View {
         let fg = theme.media.onMedia.color(for: scheme)
-        // 页签文字 + 3pt 下划线位；整体下沉 2pt，让文字视觉中心与右侧 20pt 线框图标、26pt 头像中心对齐
-        let tabShift: CGFloat = 2
+        let leftItems = DYTopBarLayout.visibleLeft(topBarLayoutRaw)
+        let rightItems = DYTopBarLayout.visibleRight(topBarLayoutRaw)
         return HStack(spacing: 0) {
-            // ── 左：频道页签 + 信息 ──
+            // ── 左：频道页签 + 信息（可在设置 → 顶栏布局里自定义顺序 / 显示） ──
             HStack(spacing: spacing) {
-                ForEach(DYTab.allCases, id: \.self) { t in
-                    Button { tapChannel(t, switchTab: selectTab) } label: {
-                        VStack(spacing: 3) {
-                            Text(t.title)
-                                .font(.headline.weight(tab == t ? .bold : .medium))
-                                .foregroundStyle(fg.opacity(tab == t ? 1 : 0.62))
-                                .lineLimit(1).fixedSize()
-                            Capsule()
-                                .fill(fg)
-                                .frame(width: 16, height: 3)
-                                .opacity(tab == t ? 1 : 0)
-                        }
-                        .padding(.top, tabShift)
-                        .frame(height: 44)
-                        .padding(.horizontal, 2)
-                        .contentShape(Rectangle())
+                ForEach(leftItems, id: \.self) { id in
+                    if id == "messages" {
+                        topMessagesButton(fg: fg, tabShift: 2)
+                    } else if let t = DYTab.allCases.first(where: { tabID($0) == id }) {
+                        topTabButton(t, fg: fg, tabShift: 2)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("douyin.channel.\(t == .follow ? "follow" : t == .recommend ? "recommend" : "live")")
-                    .accessibilityValue(t == .recommend && refreshing ? "正在刷新" : tab == t ? "已选择" : "")
                 }
-
-                // 「信息」：跟页签同款字体、同款结构（不显示下划线）；未读红点贴在文字右上角
-                Button { showMessages = true } label: {
-                    VStack(spacing: 3) {
-                        Text("信息")
-                            .font(.headline.weight(.medium))
-                            .foregroundStyle(fg.opacity(0.62))
-                            .lineLimit(1).fixedSize()
-                            .overlay(alignment: .topTrailing) {
-                                if noticeUnread > 0 {
-                                    Circle().fill(theme.status.danger.color(for: scheme))
-                                        .frame(width: 7, height: 7)
-                                        .offset(x: 5, y: -3)
-                                        .allowsHitTesting(false)
-                                }
-                            }
-                        Capsule().frame(width: 16, height: 3).opacity(0)
-                    }
-                    .padding(.top, tabShift)
-                    .frame(height: 44)
-                    .padding(.horizontal, 2)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("信息")
-                .accessibilityIdentifier("douyin.messages.top")
             }
 
             Spacer(minLength: 10)
 
-            // ── 右：搜索 + 我的（官方在右上角单独放放大镜） ──
+            // ── 右：搜索 + 我的 ──
             HStack(spacing: spacing) {
-                Button { openSearch() } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(fg.opacity(0.95))
-                        .frame(width: 34, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("搜索")
-                .accessibilityIdentifier("douyin.search.top")
-
-                Button { showMine = true } label: {
-                    CachedAsyncImage(url: myUser?.avatar.flatMap(URL.init(string:))) { img in
-                        img.resizable().scaledToFill()
-                    } placeholder: {
-                        Image(systemName: "person.crop.circle")
-                            .font(.system(size: 21))
-                            .foregroundStyle(fg.opacity(0.62))
+                ForEach(rightItems, id: \.self) { id in
+                    if id == "search" {
+                        Button { openSearch() } label: {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 21, weight: .semibold))
+                                .foregroundStyle(fg.opacity(0.95))
+                                .frame(width: 34, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("搜索")
+                        .accessibilityIdentifier("douyin.search.top")
+                    } else if id == "mine" {
+                        Button { showMine = true } label: {
+                            CachedAsyncImage(url: myUser?.avatar.flatMap(URL.init(string:))) { img in
+                                img.resizable().scaledToFill()
+                            } placeholder: {
+                                Image(systemName: "person.crop.circle")
+                                    .font(.system(size: 21))
+                                    .foregroundStyle(fg.opacity(0.62))
+                            }
+                            .frame(width: 28, height: 28)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(fg.opacity(0.55), lineWidth: 1))
+                            .frame(width: 34, height: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("我的")
+                        .accessibilityIdentifier("douyin.mine.top")
                     }
-                    .frame(width: 28, height: 28)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(fg.opacity(0.55), lineWidth: 1))
-                    .frame(width: 34, height: 44)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("我的")
-                .accessibilityIdentifier("douyin.mine.top")
             }
         }
         .padding(.horizontal, side)
+    }
+
+    private func tabID(_ t: DYTab) -> String {
+        t == .follow ? "follow" : t == .recommend ? "recommend" : "live"
+    }
+
+    private func topTabButton(_ t: DYTab, fg: Color, tabShift: CGFloat) -> some View {
+        Button { tapChannel(t, switchTab: selectTab) } label: {
+            VStack(spacing: 3) {
+                Text(t.title)
+                    .font(.headline.weight(tab == t ? .bold : .medium))
+                    .foregroundStyle(fg.opacity(tab == t ? 1 : 0.62))
+                    .lineLimit(1).fixedSize()
+                Capsule()
+                    .fill(fg)
+                    .frame(width: 16, height: 3)
+                    .opacity(tab == t ? 1 : 0)
+            }
+            .padding(.top, tabShift)
+            .frame(height: 44)
+            .padding(.horizontal, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("douyin.channel.\(tabID(t))")
+        .accessibilityValue(t == .recommend && refreshing ? "正在刷新" : tab == t ? "已选择" : "")
+    }
+
+    private func topMessagesButton(fg: Color, tabShift: CGFloat) -> some View {
+        Button { showMessages = true } label: {
+            VStack(spacing: 3) {
+                Text("信息")
+                    .font(.headline.weight(.medium))
+                    .foregroundStyle(fg.opacity(0.62))
+                    .lineLimit(1).fixedSize()
+                    .overlay(alignment: .topTrailing) {
+                        if noticeUnread > 0 {
+                            Circle().fill(theme.status.danger.color(for: scheme))
+                                .frame(width: 7, height: 7)
+                                .offset(x: 5, y: -3)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                Capsule().frame(width: 16, height: 3).opacity(0)
+            }
+            .padding(.top, tabShift)
+            .frame(height: 44)
+            .padding(.horizontal, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("信息")
+        .accessibilityIdentifier("douyin.messages.top")
     }
 
     /// The selector and current video actions share the same outer-column geometry.
@@ -4936,7 +4992,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                                          isOn: autoFit, closes: false) { autoFit.toggle() })
         }
         out += [
-            DYConceptMoreItem(id: "douyin.quick.muted", title: "静音", icon: muted ? "speaker.slash.fill" : "speaker.wave.2",
+            DYConceptMoreItem(id: "douyin.quick.muted", title: "静音", icon: muted ? "speaker.slash" : "speaker.wave.2",
                               isOn: muted, closes: false) { muted.toggle() },
             DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听书", icon: "headphones",
                               isOn: bgPlay, closes: false) { bgPlay.toggle() },
@@ -5171,6 +5227,14 @@ struct DYUpstreamVideoPage: View {
         .overlay {
             if conceptStandalone, !commentsOpen { conceptStandaloneRail(fg) }
         }
+        .overlay(alignment: .topLeading) {
+            if let onBack, !commentsOpen, !immersed {
+                backButton(fg, onBack)
+                    .themeShadow(.mediaLabel)
+                    .padding(.leading, 12)
+                    .padding(.top, max(insets.top, 12) + 4)
+            }
+        }
         .overlay(alignment: .bottom) {
             if dm.showInput, rootRailTab == nil || onBack != nil {
                 DYDanmakuBar(model: dm, focused: $danmakuFocused, onSend: sendDanmaku).padding(.bottom, max(insets.bottom, 12) + 6)
@@ -5187,7 +5251,7 @@ struct DYUpstreamVideoPage: View {
                 DYActionHUD.show(v == 1 ? "正常速度" : String(format: "%g 倍速", v), icon: "speedometer")
             }, onClose: { showMoreSheet = false })
             .presentationDetents([.height(620)])
-            .presentationCornerRadius(22)
+            .presentationCornerRadius(20)
             .presentationDragIndicator(.visible)
             .presentationBackground(.clear)
         }
@@ -5394,7 +5458,7 @@ struct DYUpstreamVideoPage: View {
             let h = screen.size.height
             let layout = DYConceptRailLayout.forScreen(height: h, avatar: false)
             VStack(spacing: theme.media.actionGroupSpacing) {
-                if let onBack { backButton(fg, onBack).themeShadow(.mediaLabel) }
+                // v9：返回键统一移到左上角（不再放在点赞上面）
                 if !chromeMode.bottomActions { conceptColumn(fg) }
             }
             .environment(\.dyConceptRailLayout, layout)
@@ -5414,7 +5478,7 @@ struct DYUpstreamVideoPage: View {
     /// 不再用一整条长玻璃胶囊：挡住的画面更少，底部和作者文案对齐。
     private func actions(_ fg: Color) -> some View {
         VStack(spacing: theme.media.actionGroupSpacing) {
-            if let onBack { backButton(fg, onBack) }
+            // v9：返回键统一移到左上角（不再放在点赞上面）
             DYCircleRailColumn(slots: railSlots(fg), blocksTap: { boost.blocksTap }, boost: boost)
                 .opacity(chromeHidden ? 0 : 1)
                 .allowsHitTesting(!chromeHidden)
@@ -5576,7 +5640,7 @@ struct DYUpstreamVideoPage: View {
                                          icon: "speedometer", isOn: playbackRate != 1, closes: false) { cycleRate() })
         }
         out += [
-            DYConceptMoreItem(id: "douyin.quick.muted", title: "静音", icon: muted ? "speaker.slash.fill" : "speaker.wave.2",
+            DYConceptMoreItem(id: "douyin.quick.muted", title: "静音", icon: muted ? "speaker.slash" : "speaker.wave.2",
                               isOn: muted, closes: false) { muted.toggle() },
             DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听书", icon: "headphones",
                               isOn: bgPlay, closes: false) { bgPlay.toggle() },
@@ -5590,7 +5654,7 @@ struct DYUpstreamVideoPage: View {
             out.append(DYConceptMoreItem(id: "douyin.watchlater.add", title: "稍后再看", icon: "clock") { addWatchLater() })
         }
         if onBack == nil {
-            out.append(DYConceptMoreItem(id: "douyin.immersive", title: "沉浸", icon: "arrow.up.left.and.arrow.down.right") {
+            out.append(DYConceptMoreItem(id: "douyin.immersive", title: "沉浸", icon: "circle.lefthalf.filled") {
                 withAnimation(.easeOut(duration: 0.2)) { immersive.on = true }
             })
         }

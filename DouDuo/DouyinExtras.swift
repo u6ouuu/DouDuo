@@ -73,13 +73,12 @@ struct DYSug: Identifiable, Decodable, Equatable {
 
 /// 「我的 · 收藏」分类，对应网页版 tQ：favorite_folder / video / music / compilation / playlet
 enum DYCollectSub: String, CaseIterable, Identifiable {
-    case folders, video, music, mix, series
+    case folders, video, mix, series
     var id: String { rawValue }
     var title: String {
         switch self {
         case .folders: "我的收藏夹"
         case .video: "视频"
-        case .music: "音乐"
         case .mix: "合集"
         case .series: "短剧"
         }
@@ -2771,7 +2770,6 @@ struct DYMineScreen: View {
                 Group {
                     switch collectSub {
                     case .folders: DYCollectsFoldersScreen(bridge: bridge, onAuthor: onAuthor, embedded: true)
-                    case .music: DYCollectedMusicScreen(bridge: bridge, embedded: true)
                     case .mix: DYCollectedMixesScreen(bridge: bridge, onAuthor: onAuthor, embedded: true)
                     case .series: DYCollectedMixesScreen(bridge: bridge, onAuthor: onAuthor, series: true, embedded: true)
                     case .video: EmptyView()

@@ -1994,6 +1994,7 @@ struct DYLiveFeed: View {
                 }
             }
             .presentationDetents([.medium, .large])
+            .presentationCornerRadius(20)
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $liveAuthor, onDismiss: { DDPlayback.shared.releaseCover() }) { author in
@@ -3846,6 +3847,7 @@ private struct DYFollowLiveSheet: View {
         }
         .background(Color.ddBackground.ignoresSafeArea())
         .presentationDetents([.height(sheetDetent)])
+        .presentationCornerRadius(20)
         .presentationBackground(Color.ddBackground)
         .presentationDragIndicator(.visible)
 

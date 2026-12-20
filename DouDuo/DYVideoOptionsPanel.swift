@@ -156,6 +156,6 @@ struct DYVideoOptionsPanel: View {
 
 private extension View {
     func optionGroup() -> some View {
-        background(.black.opacity(0.10), in: RoundedRectangle(cornerRadius: 24))
+        background(.black.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
     }
 }

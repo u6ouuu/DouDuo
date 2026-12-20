@@ -163,6 +163,7 @@ struct DYCollectsFoldersScreen: View {
                     Task { await save(e.folder, name: name, secret: secret) }
                 }
                 .presentationDetents([.height(260)])
+                .presentationCornerRadius(20)
             }
             .alert("删除收藏夹「\(deleting?.name ?? "")」？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 Button("删除", role: .destructive) { if let f = deleting { Task { await remove(f) } } }
@@ -302,6 +303,7 @@ struct DYCollectsFolderPicker: View {
                     }
                 }
                 .presentationDetents([.height(260)])
+                .presentationCornerRadius(20)
             }
         }
     }
@@ -664,6 +666,7 @@ struct DYCollectPromptHost: ViewModifier {
                         Task { try? await Task.sleep(for: .seconds(2)); done = nil }
                     }
                     .presentationDetents([.medium, .large])
+                    .presentationCornerRadius(20)
                 }
             }
     }

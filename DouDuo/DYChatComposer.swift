@@ -95,6 +95,7 @@ struct DYChatComposer: View {
                     }
                 })
                 .presentationDetents([.height(380)])
+                .presentationCornerRadius(20)
                 .presentationDragIndicator(.visible)
                 .interactiveDismissDisabled(model.working)
         }
