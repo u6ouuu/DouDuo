@@ -1345,48 +1345,51 @@ struct PlayerPage: View {
     private func progressBar(_ cur: Double) -> some View {
         let pos = seeking ? seekPreview : cur
         let frac = duration > 0 ? max(0, min(1, pos / duration)) : 0
-        // 进度条上方一行小字显示「当前时间 / 总时长」：和进度条同宽、左右两端对齐；拖动时跟着拖到的位置走
-        return VStack(spacing: 2 * ui) {
-            if duration > 0, duration.isFinite {
+        // v7：「当前时间 / 总时长」放进进度条上方那 20pt 透明拖动热区里、紧贴进度条（间距 3pt），
+        // 左右两端与进度条严格对齐；不再单独占一行把字顶到上面悬空。
+        let showTime = duration > 0 && duration.isFinite
+        return GeometryReader { g in
+            ZStack(alignment: .leading) {
+                // 平时半透明不挡画面，只有进度条拖动时才变实
+                Capsule().fill(.white.opacity(seeking ? 0.28 : 0.12)).frame(height: (seeking ? 6 : 2) * ui)
+                Capsule().fill(.white.opacity(seeking ? 1 : 0.4)).frame(width: g.size.width * frac, height: (seeking ? 6 : 2) * ui)
+                Circle().fill(.white.opacity(seeking ? 1 : 0.45)).frame(width: (seeking ? 15 : 6) * ui, height: (seeking ? 15 : 6) * ui)
+                    .offset(x: max(0, g.size.width * frac - (seeking ? 7.5 : 3) * ui))
+            }
+            .frame(maxHeight: .infinity)
+            .onAppear { barWidth = g.size.width }
+            .onChange(of: g.size.width) { _, w in barWidth = w }
+        }
+        .frame(height: 16 * ui)
+        .padding(.horizontal, 16 * ui)
+        // 拖动区：进度条往上多 20pt 好按，不往下占空白
+        .padding(.top, 20 * ui)
+        .overlay(alignment: .top) {
+            if showTime {
                 HStack(spacing: 6) {
                     Text(fmt(pos))
                     Spacer(minLength: 8)
                     Text(fmt(duration))
                 }
                 .font(.system(size: 11 * ui, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.white.opacity(seeking ? 1 : 0.8))
-                .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
-                .padding(.horizontal, 16 * ui)
+                .foregroundStyle(.white.opacity(seeking ? 1 : 0.78))
+                .shadow(color: .black.opacity(0.65), radius: 2, y: 1)
+                .padding(.bottom, 3 * ui)
+                .frame(height: 20 * ui, alignment: .bottom)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    // 平时半透明不挡画面，只有进度条拖动时才变实
-                    Capsule().fill(.white.opacity(seeking ? 0.28 : 0.12)).frame(height: (seeking ? 6 : 2) * ui)
-                    Capsule().fill(.white.opacity(seeking ? 1 : 0.4)).frame(width: g.size.width * frac, height: (seeking ? 6 : 2) * ui)
-                    Circle().fill(.white.opacity(seeking ? 1 : 0.45)).frame(width: (seeking ? 15 : 6) * ui, height: (seeking ? 15 : 6) * ui)
-                        .offset(x: max(0, g.size.width * frac - (seeking ? 7.5 : 3) * ui))
-                }
-                .frame(maxHeight: .infinity)
-                .onAppear { barWidth = g.size.width }
-                .onChange(of: g.size.width) { _, w in barWidth = w }
-            }
-            .frame(height: 16 * ui)
-            .padding(.horizontal, 16 * ui)
-            // 拖动区：进度条往上多 20pt 好按，不往下占空白
-            .padding(.top, 20 * ui)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { v in
-                        guard duration > 0 else { return }
-                        if !seeking { holdAnchor = current; seeking = true }
-                        seekPreview = max(0, min(duration, holdAnchor + v.translation.width / max(barWidth, 1) * duration))
-                        seekDelta = seekPreview - current
-                        requestPreview(seekPreview)
-                    }
-                    .onEnded { _ in if seeking { finishSeek() } })
         }
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    guard duration > 0 else { return }
+                    if !seeking { holdAnchor = current; seeking = true }
+                    seekPreview = max(0, min(duration, holdAnchor + v.translation.width / max(barWidth, 1) * duration))
+                    seekDelta = seekPreview - current
+                    requestPreview(seekPreview)
+                }
+                .onEnded { _ in if seeking { finishSeek() } })
     }
 
     // MARK: 播放

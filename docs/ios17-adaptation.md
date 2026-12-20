@@ -156,3 +156,21 @@ python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications
    - 双击手势回调改走 `handleDoubleTap()`：按设置执行，默认调用 `onComments()` 打开评论区（不再点赞、不闪红心）。
 6. **新设置项「双击屏幕」**（`DYSettingsScreen.swift` → 设置 → 播放）：`DYDoubleTapAction`（`UserDefaults` key `dy_double_tap_action_v1`），三选一：`打开评论`（默认）/ `点赞`（恢复官方双击点赞 + 红心动画）/ `不响应`；行副标题实时显示当前行为说明，`accessibilityIdentifier("settings.doubleTap")`。
 7. **其他小优化**：评论区标题 / 报错 / 提示文字在深色玻璃上的对比度按 `ddSecondaryLabel/ddTertiaryLabel` 统一；发送按钮、图标键都有明确无障碍标签；`DYUpstreamVideoPage` 内两处双击回调（播放器与图集）统一走 `handleDoubleTap()`。
+
+## 十一、v7 细节修正、顶栏重排、弹幕位置与版本区分
+
+1. **进度条时长贴合进度条**（`ShortVideoPlayer.swift` → `progressBar`）：`当前时间 / 总时长` 小字不再单独占一行（原来被 `padding(.top, 20)` 顶到进度条上方 22pt 悬空），改为 overlay 在进度条上方那 20pt 透明拖动热区里，底对齐、离进度条 3pt，左右宽度与进度条严格一致；拖动时文字跟随 seek 位置。
+2. **「双击打开评论」改为可选开关，默认关闭**（`DYSettingsScreen.swift`、`DouyinFeedView.swift`）：
+   - 删除 v6 的三选一 `DYDoubleTapAction`，改为 `DYDoubleTapOption`（`UserDefaults` key `dy_double_tap_comments_v1`，默认 `false`），设置 → 播放 →「双击打开评论」是开关，`accessibilityIdentifier("settings.doubleTap")`。
+   - **关闭（默认）= 官方原样**：双击画面点赞（红心动画）+ 圆钮列保留评论键（4 颗：赞/评/藏/转）。
+   - **开启**：双击画面打开评论区、双击点赞失效；`railSlots` 隐藏评论键（3 颗：赞/藏/转）；`rootActionRail` 的 `columnHeight(slots:)` 跟着 `doubleTapComments ? 3 : 4`。
+3. **顶栏按官方布局重排**（`DYUpstreamFeedScreen.topBar` / `topBarRow(spacing:side:)`）：由 6 格等宽居中改为「左页签 / 右图标」两组——左侧紧凑排列「关注 / 推荐 / 直播 / 信息（红点在字右上）」、右侧靠边放放大镜搜索（21pt semibold）+ 我的头像（28pt 圆），中间 `Spacer` 留白；`ViewThatFits` 三档收紧（spacing 20/16/12，边距 18/14/10）；所有 id 不变（`douyin.channel.*` / `douyin.messages.top` / `douyin.search.top` / `douyin.mine.top`）。
+4. **弹幕显示位置可调**（`DouyinExtras.swift` → `DYDanmakuPolicy.Area`，设置 → 弹幕 →「弹幕位置」）：
+   - `top` 顶部（默认，沿用原上方 1/3）、`middle` 中部（36%–66%）、`bottom` 底部（60%–高度-200，避开作者文案和右侧圆钮）、`full` 全屏（标题栏下沿到 88% 高度）。
+   - `region(height:topInset:density:area:)` 新增 `area` 参数（默认 `.top` 兼容旧调用），`DYDanmakuLayer` 读 `dy_danmaku_area_v1` 传入；不改引擎，只改 clip 区域 `regionTop/regionHeight`。
+5. **「关于」页区分原版与适配版**（`DYSettingsScreen.swift` → `DDAboutScreen`、新增 `DDAdaptation`）：
+   - 顶部版本号下加胶囊徽标「iOS 17 适配版 · v7」（`douyin.about.adaptation`）。
+   - 新增「版本信息」分组：原版（抖多 3.1.0 (159) · `81199000/DouDuo`）与 本适配版（适配 v7 · iOS 17.0 起 · `u6ouuu/DouDuo`），footer 说明是非官方适配版、版本号沿用未改。
+   - 版本分组：原版更新内容、**适配更新记录**（本地 v1–v7 清单 sheet，离线可看）、原版开源仓库、**适配版开源仓库**。
+   - 设置列表里的「关于抖多」右侧改为 `v3.1.0 · 适配 v7`。
+6. **包名改动，版本号不动**：Bundle ID `me.rrmm.douduo` → `com.u6ouuu.douduo17`（`project.yml`、`DouDuo.xcodeproj/project.pbxproj`、`DYAccounts.swift` 钥匙串 service 同步改为 `com.u6ouuu.douduo17.accounts`）；`CFBundleShortVersionString` 仍为 3.1.0、`CFBundleVersion` 仍为 159（`project.yml` 未动），产物文件名以 `-v7` 区分。

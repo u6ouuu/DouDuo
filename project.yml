@@ -1,6 +1,6 @@
 name: DouDuo
 options:
-  bundleIdPrefix: me.rrmm
+  bundleIdPrefix: com.u6ouuu
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -26,7 +26,7 @@ targets:
       - package: VLCKitSPM
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: me.rrmm.douduo
+        PRODUCT_BUNDLE_IDENTIFIER: com.u6ouuu.douduo17
         PRODUCT_NAME: DouDuo
         # VLCKit 部分接口出错直接抛 ObjC 异常，Swift 接不住，靠 DDObjCCatch 兜
         SWIFT_OBJC_BRIDGING_HEADER: DouDuo/DouDuo-Bridging-Header.h
@@ -65,7 +65,7 @@ targets:
       - target: DouDuo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: me.rrmm.douduo.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.u6ouuu.douduo17.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: DouDuo
   DouDuoVideoFitTests:
@@ -79,7 +79,7 @@ targets:
       - path: DouDuoTests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: me.rrmm.douduo.videofit.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.u6ouuu.douduo17.videofit.tests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
   DouDuo:

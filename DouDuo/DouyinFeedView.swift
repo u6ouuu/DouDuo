@@ -2114,6 +2114,8 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     @AppStorage(DYHashtagFilter.storageKey) private var blockedHashtags = ""
     @AppStorage(DYFeedExtras.liveKey) private var feedLiveOn = true
     @AppStorage(DYFeedExtras.adKey) private var feedAdsOn = true
+    /// 与播放页同一开关：开了「双击打开评论」视频圆钮列少一颗（评论键），占位高度跟着变
+    @AppStorage(DYDoubleTapOption.key) private var doubleTapComments = DYDoubleTapOption.default
     @Environment(\.dyHashtagFilterPresented) private var hashtagFilterPresented
     @State private var insets = EdgeInsets()
     @State var preloader = DYPreloader()
@@ -2869,124 +2871,130 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
 
     }
 
-    /// 顶部一排：左菜单，中间 关注/推荐/直播，右边 搜索 / 我的
-    /// 顶栏：只留「关注 / 推荐 / 直播」三个纯文字页签，不用胶囊，与状态栏时间/信号同一行。
-    /// 自适应仅收紧间距；消息与头像入口始终保留最小触摸区。
+    /// 顶栏（v7 按官方抖音布局重排）：
+    /// 左边一组文字页签「关注 / 推荐 / 直播」+「信息」（未读红点在字右上角），紧凑靠左；
+    /// 右边一组图标：放大镜搜索 + 我的头像，靠右；中间留白。
+    /// 不再是 6 个入口等宽居中一排（搜索夹在文字和头像中间像第 5 个字）。
     private var topBar: some View {
         ViewThatFits(in: .horizontal) {
-            topBarRow(cell: 52)
-            topBarRow(cell: 48)
-            topBarRow(cell: 44)
-            topBarRow(cell: 40)
+            topBarRow(spacing: 20, side: 18)
+            topBarRow(spacing: 16, side: 14)
+            topBarRow(spacing: 12, side: 10)
         }
         .themeShadow(.mediaLabel)
-        .frame(maxWidth: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity)
         // 整行可点区域随内容高度撑开，避免点在文字上方的极窄条带时落空
         .frame(minHeight: 54)
-        // 合屏避让：用右侧内缩把居中点推左（small move），绝不把左边的「关注」推出屏幕
+        // 合屏避让：用右侧内缩把整行往左推（small move），绝不把左边的「关注」推出屏幕
         .padding(.trailing, topNudge)
         // 外屏（compact）状态区更深：外屏时间约 85pt，内屏（regular）约 39pt
         // 注意用 size class 判断，不能用容器宽度——评论栏打开时视频区会变窄。
         .padding(.top, hSize == .regular ? 23 : 76)
     }
 
-    /// 顶栏单行（视觉对齐）：频道页签 / 信息 / 搜索 / 我的头像 共用同一个等宽格子（44pt 高触摸区），
-    /// 所有文字、图标、头像的中心都落在同一条 52pt 网格上、垂直居中于同一轴线；整行居中，左右留白严格对称。
-    /// 搜索从右侧胶囊挪到顶栏后，胶囊少一格（更短），不用再点「更多」再找搜索。
-    private func topBarRow(cell: CGFloat) -> some View {
+    /// 顶栏单行：所有文字 / 图标仍是 44pt 高触摸区，垂直中线对齐；
+    /// `spacing` 控制组内间距、`side` 控制左右边距，窄屏自动收紧。
+    private func topBarRow(spacing: CGFloat, side: CGFloat) -> some View {
         let fg = theme.media.onMedia.color(for: scheme)
         // 页签文字 + 3pt 下划线位；整体下沉 2pt，让文字视觉中心与右侧 20pt 线框图标、26pt 头像中心对齐
         let tabShift: CGFloat = 2
         return HStack(spacing: 0) {
-            ForEach(DYTab.allCases, id: \.self) { t in
-                Button { tapChannel(t, switchTab: selectTab) } label: {
+            // ── 左：频道页签 + 信息 ──
+            HStack(spacing: spacing) {
+                ForEach(DYTab.allCases, id: \.self) { t in
+                    Button { tapChannel(t, switchTab: selectTab) } label: {
+                        VStack(spacing: 3) {
+                            Text(t.title)
+                                .font(.headline.weight(tab == t ? .bold : .medium))
+                                .foregroundStyle(fg.opacity(tab == t ? 1 : 0.62))
+                                .lineLimit(1).fixedSize()
+                            Capsule()
+                                .fill(fg)
+                                .frame(width: 16, height: 3)
+                                .opacity(tab == t ? 1 : 0)
+                        }
+                        .padding(.top, tabShift)
+                        .frame(height: 44)
+                        .padding(.horizontal, 2)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("douyin.channel.\(t == .follow ? "follow" : t == .recommend ? "recommend" : "live")")
+                    .accessibilityValue(t == .recommend && refreshing ? "正在刷新" : tab == t ? "已选择" : "")
+                }
+
+                // 「信息」：跟页签同款字体、同款结构（不显示下划线）；未读红点贴在文字右上角
+                Button { showMessages = true } label: {
                     VStack(spacing: 3) {
-                        Text(t.title)
-                            .font(.headline.weight(tab == t ? .bold : .medium))
-                            .foregroundStyle(fg.opacity(tab == t ? 1 : 0.62))
+                        Text("信息")
+                            .font(.headline.weight(.medium))
+                            .foregroundStyle(fg.opacity(0.62))
                             .lineLimit(1).fixedSize()
-                        Capsule()
-                            .fill(fg)
-                            .frame(width: 16, height: 3)
-                            .opacity(tab == t ? 1 : 0)
+                            .overlay(alignment: .topTrailing) {
+                                if noticeUnread > 0 {
+                                    Circle().fill(theme.status.danger.color(for: scheme))
+                                        .frame(width: 7, height: 7)
+                                        .offset(x: 5, y: -3)
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                        Capsule().frame(width: 16, height: 3).opacity(0)
                     }
                     .padding(.top, tabShift)
-                    .frame(width: cell, height: 44)
+                    .frame(height: 44)
+                    .padding(.horizontal, 2)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("douyin.channel.\(t == .follow ? "follow" : t == .recommend ? "recommend" : "live")")
-                .accessibilityValue(t == .recommend && refreshing ? "正在刷新" : tab == t ? "已选择" : "")
+                .accessibilityLabel("信息")
+                .accessibilityIdentifier("douyin.messages.top")
             }
 
-            // 「信息」：带字的入口，跟 tab 同款字体、同款格子；未读红点贴在文字右上角（不再依赖左右内边距定位）
-            Button { showMessages = true } label: {
-                VStack(spacing: 3) {
-                    Text("信息")
-                        .font(.headline.weight(.medium))
-                        .foregroundStyle(fg.opacity(0.62))
-                        .lineLimit(1).fixedSize()
-                        .overlay(alignment: .topTrailing) {
-                            if noticeUnread > 0 {
-                                Circle().fill(theme.status.danger.color(for: scheme))
-                                    .frame(width: 7, height: 7)
-                                    .offset(x: 5, y: -3)
-                                    .allowsHitTesting(false)
-                            }
-                        }
-                    // 跟左边页签同一结构（文字 + 3pt 下划线位，这里不显示），保证文字基线完全一致
-                    Capsule().frame(width: 16, height: 3).opacity(0)
+            Spacer(minLength: 10)
+
+            // ── 右：搜索 + 我的（官方在右上角单独放放大镜） ──
+            HStack(spacing: spacing) {
+                Button { openSearch() } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(fg.opacity(0.95))
+                        .frame(width: 34, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .padding(.top, tabShift)
-                .frame(width: cell, height: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("信息")
-            .accessibilityIdentifier("douyin.messages.top")
+                .buttonStyle(.plain)
+                .accessibilityLabel("搜索")
+                .accessibilityIdentifier("douyin.search.top")
 
-            // 「搜索」：从右侧按钮胶囊移到顶栏，和文字页签同一网格；线框图标与「信息」文字光学同重
-            Button { openSearch() } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(fg.opacity(0.92))
-                    .frame(width: cell, height: 44)
+                Button { showMine = true } label: {
+                    CachedAsyncImage(url: myUser?.avatar.flatMap(URL.init(string:))) { img in
+                        img.resizable().scaledToFill()
+                    } placeholder: {
+                        Image(systemName: "person.crop.circle")
+                            .font(.system(size: 21))
+                            .foregroundStyle(fg.opacity(0.62))
+                    }
+                    .frame(width: 28, height: 28)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(fg.opacity(0.55), lineWidth: 1))
+                    .frame(width: 34, height: 44)
                     .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("搜索")
-            .accessibilityIdentifier("douyin.search.top")
-
-            // 「我的」：独立按钮（不属于 tab 切换），头像 26pt 圆形 + 细描边，与右侧圆钮同款视觉重量
-            Button { showMine = true } label: {
-                CachedAsyncImage(url: myUser?.avatar.flatMap(URL.init(string:))) { img in
-                    img.resizable().scaledToFill()
-                } placeholder: {
-                    Image(systemName: "person.crop.circle")
-                        .font(.system(size: 21))
-                        .foregroundStyle(fg.opacity(0.62))
                 }
-                .frame(width: 26, height: 26)
-                .clipShape(Circle())
-                .overlay(Circle().stroke(fg.opacity(0.55), lineWidth: 1))
-                .frame(width: cell, height: 44)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel("我的")
+                .accessibilityIdentifier("douyin.mine.top")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("我的")
-            .accessibilityIdentifier("douyin.mine.top")
         }
-        .fixedSize()
+        .padding(.horizontal, side)
     }
 
     /// The selector and current video actions share the same outer-column geometry.
     /// Empty and live pages reserve the same slots, so changing modules never moves the selector.
     private func rootActionRail(_ entry: DYFeedRailEntry?, selector: Bool) -> some View {
         // 横屏矮屏时圆钮列已收紧（见 DYDetachedRail），占位高度用同一套常量算：
-        // 顶部模块入口圆钮 + 间距 + 「3 颗圆钮（赞/藏/转，评论改为双击画面打开）+ 组间距 + 更多圆钮」
-        // 直播频道列（推荐/关注/发现 + 更多）同样是 3 颗，两个频道占位一致，切换模块不会移位。
+        // 顶部模块入口圆钮 + 间距 + 「视频圆钮列（默认 4 颗：赞/评/藏/转；开了双击打开评论则 3 颗）+ 组间距 + 更多圆钮」
         let short = vSize == .compact
-        let groupHeight = DYDetachedRail.columnHeight(slots: 3, short: short, groupSpacing: theme.media.actionGroupSpacing)
+        let slots = doubleTapComments ? 3 : 4
+        let groupHeight = DYDetachedRail.columnHeight(slots: slots, short: short, groupSpacing: theme.media.actionGroupSpacing)
         let railHeight = DDRailMetrics.entryDiameter + DYDetachedRail.itemSpacing(short: short) + groupHeight
         return DYAdaptiveActionRail { edge in
             // Read the current container's inset before expanding into the outer column.
@@ -5016,8 +5024,9 @@ struct DYUpstreamVideoPage: View {
     @Environment(\.dyOpenSettings) private var openSettings
     @AppStorage(DDChromeMode.key) private var chromeModeRaw = DDChromeMode.classic.rawValue
     private var chromeMode: DDChromeMode { DDChromeMode(rawValue: chromeModeRaw) ?? .classic }
-    /// 双击画面做什么（设置 → 播放 → 双击屏幕）：默认打开评论区，不再双击点赞
-    @AppStorage(DYDoubleTapAction.storageKey) private var doubleTapAction = DYDoubleTapAction.comments.rawValue
+    /// 双击画面打开评论区（设置 → 播放 → 双击打开评论，默认关）。
+    /// 开：双击 → 评论、双击点赞失效、圆钮列隐藏评论键；关（默认）：双击点赞 + 保留评论键（官方原样）。
+    @AppStorage(DYDoubleTapOption.key) private var doubleTapComments = DYDoubleTapOption.default
     @AppStorage(DYConceptMetrics.capsuleLeftKey) private var capsuleLeftSetting = false
     /// 设置「胶囊靠左」：互动按钮列 / 导航胶囊换到左缘，文案跟着让位
     private var capsuleOnLeft: Bool { capsuleLeftSetting }
@@ -5186,18 +5195,14 @@ struct DYUpstreamVideoPage: View {
         Task { if await dm.send(item, bridge: bridge, onToast: onToast) { danmakuFocused = false } }
     }
 
-    /// 双击视频画面：按设置执行（默认打开评论区；双击点赞要自己到设置里换回来）。
+    /// 双击视频画面：开启「双击打开评论」时打开评论区（双击点赞失效）；默认仍是双击点赞 + 红心。
     private func handleDoubleTap() {
-        let action = DYDoubleTapAction(rawValue: doubleTapAction) ?? .standard
-        switch action {
-        case .comments:
+        if doubleTapComments {
             onComments()
-        case .like:
+        } else {
             onDoubleTap()
             heart = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { heart = false }
-        case .none:
-            break
         }
     }
 
@@ -5484,10 +5489,14 @@ struct DYUpstreamVideoPage: View {
         var out = [
             DYRailSlot(id: "douyin.like", icon: liked ? "heart.fill" : "heart", text: DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
                        tint: liked ? theme.status.danger.color(for: scheme) : fg, action: onLike),
-            // v6：评论键从圆钮列去掉（双击画面打开评论区），列里只剩 赞 / 藏 / 转
-            DYRailSlot(id: "douyin.collect", icon: collected ? "star.fill" : "star", text: DYFormat.count(item.stats.collect + (collected ? 1 : 0)),
-                       tint: collected ? theme.status.warning.color(for: scheme) : fg, action: onCollect),
         ]
+        // 评论键：默认保留（官方原样）；开了「设置 → 播放 → 双击打开评论」才收起（改双击画面打开）
+        if !doubleTapComments {
+            out.append(DYRailSlot(id: "douyin.comments", icon: "ellipsis.bubble", text: DYFormat.count(item.stats.comment),
+                                  tint: fg, action: onComments))
+        }
+        out.append(DYRailSlot(id: "douyin.collect", icon: collected ? "star.fill" : "star", text: DYFormat.count(item.stats.collect + (collected ? 1 : 0)),
+                              tint: collected ? theme.status.warning.color(for: scheme) : fg, action: onCollect))
         // 搜索已移到顶栏（简洁/极简模式在模块菜单和「更多」里），胶囊列不再有放大镜这一格
         // 原来的全屏（铺满）键换成转发，铺满收进「更多」；转发弹概念同款对话框，尖角指着这颗
         out.append(DYRailSlot(id: "douyin.share", icon: "arrowshape.turn.up.right", text: DYFormat.count(item.stats.share),

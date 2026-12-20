@@ -1037,7 +1037,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.rrmm.douduo;
+				PRODUCT_BUNDLE_IDENTIFIER = com.u6ouuu.douduo17;
 				PRODUCT_NAME = DouDuo;
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = "DouDuo/DouDuo-Bridging-Header.h";
@@ -1055,7 +1055,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.rrmm.douduo.videofit.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.u6ouuu.douduo17.videofit.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -1084,7 +1084,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.rrmm.douduo;
+				PRODUCT_BUNDLE_IDENTIFIER = com.u6ouuu.douduo17;
 				PRODUCT_NAME = DouDuo;
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = "DouDuo/DouDuo-Bridging-Header.h";
@@ -1102,7 +1102,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.rrmm.douduo.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.u6ouuu.douduo17.uitests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = DouDuo;
@@ -1180,7 +1180,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.rrmm.douduo.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.u6ouuu.douduo17.uitests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = DouDuo;
@@ -1197,7 +1197,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.rrmm.douduo.videofit.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.u6ouuu.douduo17.videofit.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

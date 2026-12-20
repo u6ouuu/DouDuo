@@ -1,27 +1,30 @@
 import SwiftUI
 
-/// 双击视频画面时做什么（设置 → 播放 → 双击屏幕）。存在 UserDefaults，播放页实时生效。
-/// 默认：打开评论区（同时关掉双击点赞，避免看视频时误触点赞）。
-enum DYDoubleTapAction: String, CaseIterable, Identifiable {
-    case comments, like, none
-    static let storageKey = "dy_double_tap_action_v1"
-    static var standard: DYDoubleTapAction { .comments }
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .comments: return "打开评论"
-        case .like: return "点赞"
-        case .none: return "不响应"
-        }
-    }
-    var subtitle: String {
-        switch self {
-        case .comments: return "双击视频打开评论区，不再双击点赞"
-        case .like: return "恢复官方行为：双击点赞（带红心动画）"
-        case .none: return "双击画面不做任何事（评论改点按钮进）"
-        }
-    }
+/// 双击视频画面打开评论区（默认关）。
+/// 开启后：双击画面 → 打开评论；双击点赞失效；右侧圆钮列里的评论键隐藏。
+/// 关闭（默认）＝ 官方原样：双击点赞 + 保留评论键。存在 UserDefaults，播放页实时生效。
+enum DYDoubleTapOption {
+    static let key = "dy_double_tap_comments_v1"
+    static let `default` = false
 }
+
+/// 本仓库（iOS 17 适配版）的版本标识：版本号沿用上游 3.1.0 (159) 不动，「关于」里用单独的适配版本区分。
+enum DDAdaptation {
+    static let release = "v7"
+    static let repo = "u6ouuu/DouDuo"
+    static let upstreamRepo = "81199000/DouDuo"
+    static var repoURL: URL { URL(string: "https://github.com/\(repo)")! }
+    static let notes = """
+    iOS 17 适配版更新记录（原版 3.1.0 (159) 仅支持 iOS 26 / 27，以下为向下适配与本仓库的改动）
+
+    v1  首次适配 iOS 17：补兼容层（玻璃效果、工具栏、滚动相位、锁等），CI 出未签名 IPA
+    v2  修评论区昵称 / 时间 / 点赞 / 展开回复消失，修视频黑屏
+    v3  全局替换在 iOS 17 不渲染的层级文字色，转发页同步修黑底
+    v4  右侧按钮改圆钮列；顶栏加搜索、头像；简洁 / 极简模式胶囊收紧
+    v5  进度条显示时长；更多菜单加「复制文案」；作者页加「复制简介」「保存头像」
+    v6  聊天页头像胶囊移到右上角；评论区圆角收小、输入栏重排、打 @ 出最近联系好友；修输入栏压 Home 条
+    v7  进度条时长贴合进度条；「双击打开评论」改为可选开关（开启才关双击点赞、隐藏评论键）；顶栏按官方布局左页签 / 右图标；弹幕显示位置可选；关于页区分原版与适配版；包名改为 com.u6ouuu.douduo17
+    """
 
 /// 完整设置页：「更多 → 设置」点进来。行样式与 GuoDuo 一致：苹果设置同款分组定色图标块、绿色开关 + 标题 / 小字说明 + 右侧控件。
 /// 当前视频相关的操作（转发 / 不感兴趣 / 下载 / 倍速 / 静音 / 听书 / 自动连播 / 发弹幕）和铺满宽度都在播放页菜单，这里不重复。
@@ -48,7 +51,8 @@ struct DYSettingsScreen: View {
     @AppStorage(DYDanmakuEntry.key) private var danmakuEntryOn = DYDanmakuEntry.defaultOn
     @AppStorage(DYNavTint.key) private var navTint = DYNavTint.black.rawValue
     @AppStorage(DYLaunchMute.key) private var launchMuted = false
-    @AppStorage(DYDoubleTapAction.storageKey) private var doubleTapAction = DYDoubleTapAction.comments.rawValue
+    @AppStorage(DYDoubleTapOption.key) private var doubleTapComments = DYDoubleTapOption.default
+    @AppStorage(DYDanmakuPolicy.areaKey) private var danmakuArea = DYDanmakuPolicy.Area.top.rawValue
     @AppStorage(DYHashtagFilter.storageKey) private var blockedHashtags = ""
     @AppStorage(DYFeedExtras.liveKey) private var feedLive = true
     @AppStorage(DYFeedExtras.adKey) private var feedAds = true
@@ -186,15 +190,12 @@ struct DYSettingsScreen: View {
                         Toggle("打开时默认静音", isOn: $launchMuted).labelsHidden().tint(Color(uiColor: .systemGreen))
                             .accessibilityIdentifier("settings.launch.muted")
                     }
-                    DDSettingRow(icon: "hand.tap.fill", tint: DDSettingTint.orange, title: "双击屏幕",
-                                 subtitle: (DYDoubleTapAction(rawValue: doubleTapAction) ?? .standard).subtitle) {
-                        Picker("双击屏幕", selection: $doubleTapAction) {
-                            ForEach(DYDoubleTapAction.allCases) { a in
-                                Text(a.title).tag(a.rawValue)
-                            }
-                        }
-                        .labelsHidden()
-                        .accessibilityIdentifier("settings.doubleTap")
+                    DDSettingRow(icon: "hand.tap.fill", tint: DDSettingTint.orange, title: "双击打开评论",
+                                 subtitle: doubleTapComments
+                                    ? "已开启：双击画面打开评论区，双击点赞已关闭，评论键已隐藏"
+                                    : "默认关闭：双击画面点赞、保留评论键；开启后改为双击打开评论") {
+                        Toggle("双击打开评论", isOn: $doubleTapComments).labelsHidden().tint(Color(uiColor: .systemGreen))
+                            .accessibilityIdentifier("settings.doubleTap")
                     }
                     DDSettingRow(icon: "pip.enter", tint: DDSettingTint.orange, title: "离开应用时自动画中画") {
                         Toggle("离开应用时自动画中画", isOn: $autoPiP).labelsHidden().tint(Color(uiColor: .systemGreen))
@@ -221,6 +222,15 @@ struct DYSettingsScreen: View {
                             }
                             .labelsHidden()
                             .accessibilityIdentifier("douyin.danmaku.density")
+                        }
+                        .padding(.leading, 16)
+                        DDSettingRow(icon: "rectangle.3.group", tint: DDSettingTint.orange, title: "弹幕位置",
+                                     subtitle: (DYDanmakuPolicy.Area(rawValue: danmakuArea) ?? .top).title) {
+                            Picker("弹幕位置", selection: $danmakuArea) {
+                                ForEach(DYDanmakuPolicy.Area.allCases) { Text($0.title).tag($0.rawValue) }
+                            }
+                            .labelsHidden()
+                            .accessibilityIdentifier("douyin.danmaku.area")
                         }
                         .padding(.leading, 16)
                         DDSettingRow(icon: "textformat.size", tint: DDSettingTint.orange, title: "弹幕字体大小", subtitle: "\(Int(danmakuFontSize.rounded())) pt") {
@@ -364,7 +374,8 @@ struct DYSettingsScreen: View {
                         DDAboutScreen()
                     } label: {
                         DDSettingRow(icon: "info.circle.fill", tint: DDSettingTint.gray, title: "关于抖多") {
-                            Text("v\(DDUpdateChecker.currentVersion)").font(.subheadline.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
+                            Text("v\(DDUpdateChecker.currentVersion) · 适配 \(DDAdaptation.release)")
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
                         }
                     }
                     .accessibilityIdentifier("douyin.about.entry")
@@ -454,6 +465,8 @@ struct DDAboutScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
     @State private var showNotes = false
+    @State private var showAdaptNotes = false
+    private var accent: Color { theme.accent.color(for: scheme) }
 
     var body: some View {
         List {
@@ -466,22 +479,68 @@ struct DDAboutScreen: View {
                     Text("版本 \(DDAppVersion.display)")
                         .font(.footnote.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
                         .accessibilityIdentifier("douyin.about.version")
+                    // 原版版本号没动（3.1.0 / 159），这里单独标出 iOS 17 适配版进度，避免和官方原版混淆
+                    HStack(spacing: 5) {
+                        Image(systemName: "wrench.adjustable.fill").font(.system(size: 9, weight: .bold))
+                        Text("iOS 17 适配版 · \(DDAdaptation.release)")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(accent)
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Capsule().fill(accent.opacity(0.14)))
+                    .accessibilityIdentifier("douyin.about.adaptation")
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
                 .listRowBackground(Color.clear)
+            }
+            // 区分原版与适配版：版本号 / 仓库 / 来源
+            Section {
+                HStack(spacing: 12) {
+                    Text("原版").font(.subheadline).foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("抖多 \(DDAppVersion.display)").font(.subheadline.monospacedDigit()).foregroundStyle(.primary)
+                        Text(DDAdaptation.upstreamRepo).font(.caption2.monospaced()).foregroundStyle(Color.ddSecondaryLabel)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("douyin.about.upstream")
+                HStack(spacing: 12) {
+                    Text("本适配版").font(.subheadline).foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("适配 \(DDAdaptation.release) · iOS 17.0 起").font(.subheadline).foregroundStyle(.primary)
+                        Text(DDAdaptation.repo).font(.caption2.monospaced()).foregroundStyle(Color.ddSecondaryLabel)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("douyin.about.adapted")
+            } header: { Text("版本信息") } footer: {
+                Text("本包是非官方的 iOS 17 适配版：在原版 \(DDAppVersion.display) 基础上做了向下兼容和体验调整。版本号沿用原版未改，适配进度用单独的 \(DDAdaptation.release) 标记。")
             }
             // 关注我们 / 我们的其他 App 等：内容从官网 oneduo.app/about/about.json 拉
             ODAboutSections(app: "douduo")
             Section {
                 Button { showNotes = true } label: {
-                    DDSettingRow(icon: "sparkles", tint: DDSettingTint.blue, title: "本版更新内容") { link }
+                    DDSettingRow(icon: "sparkles", tint: DDSettingTint.blue, title: "原版更新内容",
+                                 subtitle: "原版 \(DDUpdateChecker.currentVersion) 的官方更新说明") { link }
                 }
                 .accessibilityIdentifier("douyin.about.notes")
+                Button { showAdaptNotes = true } label: {
+                    DDSettingRow(icon: "wrench.adjustable", tint: DDSettingTint.blue, title: "适配更新记录",
+                                 subtitle: "iOS 17 适配版 v1 – \(DDAdaptation.release) 改了什么") { link }
+                }
+                .accessibilityIdentifier("douyin.about.adaptNotes")
                 Button { openURL(DDUpdateChecker.repoURL) } label: {
-                    DDSettingRow(icon: "chevron.left.forwardslash.chevron.right", tint: DDSettingTint.gray, title: "抖多开源仓库",
+                    DDSettingRow(icon: "chevron.left.forwardslash.chevron.right", tint: DDSettingTint.gray, title: "原版开源仓库",
                                  subtitle: DDUpdateChecker.repo) { link }
                 }
                 .accessibilityIdentifier("douyin.about")
+                Button { openURL(DDAdaptation.repoURL) } label: {
+                    DDSettingRow(icon: "chevron.left.forwardslash.chevron.right", tint: DDSettingTint.gray, title: "适配版开源仓库",
+                                 subtitle: DDAdaptation.repo) { link }
+                }
+                .accessibilityIdentifier("douyin.about.adaptRepo")
             } header: { Text("版本") }
         }
         .scrollContentBackground(.hidden)
@@ -490,6 +549,26 @@ struct DDAboutScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showNotes) {
             DDReleaseNotesSheet(mode: .whatsNew(DDUpdateChecker.currentVersion))
+        }
+        .sheet(isPresented: $showAdaptNotes) {
+            NavigationStack {
+                ScrollView {
+                    Text(DDAdaptation.notes)
+                        .font(.footnote)
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(18)
+                        .textSelection(.enabled)
+                }
+                .navigationTitle("适配更新记录 \(DDAdaptation.release)")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { showAdaptNotes = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
         }
     }
 

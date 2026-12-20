@@ -932,8 +932,32 @@ enum DYDanmakuPolicy {
     static let laneHeight: CGFloat = 28
     static let gap: CGFloat = 28
     static let densityKey = "douyin_video_danmaku_density_v1"
+    /// 弹幕显示区域（设置 → 弹幕 → 弹幕位置）
+    static let areaKey = "dy_danmaku_area_v1"
     /// 10 秒内重复弹幕去重：固定开
     static let deduplicate = true
+
+    /// 弹幕飘在屏幕的哪一块：顶部（默认，上方 1/3）/ 中部 / 底部 / 全屏
+    enum Area: String, CaseIterable, Identifiable {
+        case top, middle, bottom, full
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .top: "顶部"
+            case .middle: "中部"
+            case .bottom: "底部"
+            case .full: "全屏"
+            }
+        }
+        var subtitle: String {
+            switch self {
+            case .top: "默认：屏幕上方三分之一，不挡作者文案"
+            case .middle: "屏幕中间三分之一"
+            case .bottom: "屏幕下方三分之一，避开博主名和右侧按钮"
+            case .full: "从标题栏下方铺到屏幕底部（避开最下面的文案区）"
+            }
+        }
+    }
 
     enum Density: Int, CaseIterable, Identifiable {
         case sparse = 0, standard = 1, dense = 2
@@ -951,12 +975,26 @@ enum DYDanmakuPolicy {
     struct Region { let top: CGFloat; let bottom: CGFloat; let lanes: Int }
     struct Placed { let d: DYDanmaku; let lane: Int; let width: CGFloat; let dur: Double; let start: Double }
 
-    static func region(height: CGFloat, topInset: CGFloat, density: Density) -> Region {
+    static func region(height: CGFloat, topInset: CGFloat, density: Density, area: Area = .top) -> Region {
         guard height.isFinite, height >= 0, topInset.isFinite else { return Region(top: 0, bottom: 0, lanes: 0) }
-        let bottom = height / 3
-        let top = max(0, topInset) + 100
-        let available = max(0, ((bottom - top) / laneHeight).rounded(.down))
-        return Region(top: top, bottom: bottom, lanes: Int(min(CGFloat(density.maxLanes), available)))
+        // 避开状态栏 / 顶栏 / 标题栏的安全高度
+        let safeTop = max(0, topInset) + 100
+        let top: CGFloat, bottom: CGFloat
+        switch area {
+        case .top:
+            top = safeTop; bottom = height / 3
+        case .middle:
+            top = max(safeTop, height * 0.36); bottom = height * 0.66
+        case .bottom:
+            // 底部留出作者名 / 文案 / 右侧按钮的位置
+            top = max(safeTop, height * 0.60); bottom = height - 200
+        case .full:
+            top = safeTop; bottom = height * 0.88
+        }
+        let clampedTop = max(0, min(top, height))
+        let clampedBottom = max(clampedTop, min(bottom, height))
+        let available = max(0, ((clampedBottom - clampedTop) / laneHeight).rounded(.down))
+        return Region(top: clampedTop, bottom: clampedBottom, lanes: Int(min(CGFloat(density.maxLanes), available)))
     }
 
     static func normalized(_ text: String) -> String {
@@ -1077,6 +1115,7 @@ struct DYDanmakuLayer: View {
     let clock: DYDanmakuClock
     let topInset: CGFloat
     @AppStorage(DYDanmakuPolicy.densityKey) private var densityRaw = DYDanmakuPolicy.Density.standard.rawValue
+    @AppStorage(DYDanmakuPolicy.areaKey) private var areaRaw = DYDanmakuPolicy.Area.top.rawValue
     @AppStorage(DYDanmakuStyle.fontSizeKey) private var fontSizeSetting = DYDanmakuStyle.defaultFontSize
     @AppStorage(DYDanmakuStyle.opacityKey) private var opacitySetting = DYDanmakuStyle.defaultOpacity
     private let deduplicate = DYDanmakuPolicy.deduplicate
@@ -1094,9 +1133,10 @@ struct DYDanmakuLayer: View {
         GeometryReader { g in
             let density = DYDanmakuPolicy.Density(rawValue: densityRaw) ?? .standard
             // 全出血容器可能报 0 安全区，弹幕会从标题栏里开始；取窗口安全区兜底，避开灵动岛和标题栏
+            let area = DYDanmakuPolicy.Area(rawValue: areaRaw) ?? .top
             let region = DYDanmakuPolicy.region(height: g.size.height,
                                                 topInset: max(topInset, DYDuoMetrics.windowSafeTop),
-                                                density: density)
+                                                density: density, area: area)
             // 字号变大后轨道变高：按新行高重算这块区域能放几条轨道
             let lanes = min(density.maxLanes, Int(max(0, (region.bottom - region.top) / DYDanmakuStyle.laneHeight)))
             DYDanmakuLiveSurface(items: renderItems, clock: clock, regionTop: region.top,
