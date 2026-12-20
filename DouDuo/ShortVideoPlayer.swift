@@ -1376,6 +1376,7 @@ struct PlayerPage: View {
                 .shadow(color: .black.opacity(0.65), radius: 2, y: 1)
                 .padding(.bottom, 3 * ui)
                 .frame(height: 20 * ui, alignment: .bottom)
+                .offset(y: 5 * ui)   // 20pt 热区里再往下压 5pt：字底离进度条（未拖动时）约 5pt
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
