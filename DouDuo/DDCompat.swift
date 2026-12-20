@@ -148,6 +148,23 @@ enum DYScrollPhase {
     }
 }
 
+/// `.defaultScrollAnchor(_:for:)`（带 role 的重载要求 iOS 18+）：iOS 17 上 `.defaultScrollAnchor(_:)` 已经把初始位置和内容变化都贴到锚点，低版本 no-op。
+enum DYScrollAnchorRole { case initialOffset, sizeChanges }
+
+extension View {
+    @ViewBuilder
+    func dyDefaultScrollAnchor(_ anchor: UnitPoint, for role: DYScrollAnchorRole) -> some View {
+        if #available(iOS 18.0, *) {
+            switch role {
+            case .initialOffset: self.defaultScrollAnchor(anchor, for: .initialOffset)
+            case .sizeChanges: self.defaultScrollAnchor(anchor, for: .sizeChanges)
+            }
+        } else {
+            self
+        }
+    }
+}
+
 // MARK: - Mutex（Synchronization.Mutex 要求 iOS 18+，低版本用 NSLock 实现同样的 withLock 用法）
 
 final class DDMutex<Value>: @unchecked Sendable {
