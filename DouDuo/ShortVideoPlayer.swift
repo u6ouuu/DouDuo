@@ -1374,6 +1374,7 @@ struct PlayerPage: View {
                 .font(.system(size: 11 * ui, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white.opacity(seeking ? 1 : 0.78))
                 .shadow(color: .black.opacity(0.65), radius: 2, y: 1)
+                .padding(.horizontal, 16 * ui)   // v8：overlay 加在已带 padding 的视图上，这里补齐同样的左右边距，文字才能和进度条两端对齐
                 .padding(.bottom, 3 * ui)
                 .frame(height: 20 * ui, alignment: .bottom)
                 .offset(y: 5 * ui)   // 20pt 热区里再往下压 5pt：字底离进度条（未拖动时）约 5pt

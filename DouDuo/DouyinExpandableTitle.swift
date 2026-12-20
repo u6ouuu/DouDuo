@@ -396,3 +396,112 @@ struct DYTitleLayoutProbe: View {
     }
 }
 #endif
+
+
+/// v8：视频下方文案。短文案（展开后仍完全落在视频下沿以下、且字数不多）自动完整显示；
+/// 其余默认折叠两行点「展开」，展开后的全文在视频下方的剩余空间里滚动，绝不往上盖住视频。
+struct DYAdaptiveCaption: View {
+    let text: String
+    let foreground: Color
+    let secondary: Color
+    var hashtagNames: [String] = []
+    /// 全文展开后允许占用的最大高度；<=1 表示不限制
+    var maxHeight: CGFloat = 0
+    /// 自动展开的字数上限（不影响观看的短文案）
+    var autoExpandChars: Int = 72
+
+    @Environment(\.dySearchHashtag) private var searchHashtag
+    @State private var expanded = false
+    @State private var width: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+
+    private var fullCaption: AttributedString {
+        var result = AttributedString(text)
+        for match in DYHashtag.matches(in: text, knownNames: hashtagNames) {
+            guard let range = Range(match.range, in: result) else { continue }
+            result[range].font = .subheadline.bold()
+            result[range].foregroundColor = foreground
+            if searchHashtag != nil { result[range].link = DYHashtag.searchURL(for: match.name) }
+        }
+        return result
+    }
+
+    /// 不挡视频且字数不多的短文案：直接全文显示（不用点展开）
+    private var autoExpanded: Bool {
+        guard maxHeight > 1, fullHeight > 0 else { return false }
+        return fullHeight <= maxHeight + 1 && text.count <= autoExpandChars
+    }
+    /// 全文本身就不超过两行：也直接显示
+    private var shortByLines: Bool {
+        maxHeight <= 1 ? false : fullHeight > 0 && fullHeight <= 44
+    }
+    private var showsFull: Bool { autoExpanded || shortByLines || expanded }
+    private var scrollLimit: CGFloat? {
+        maxHeight > 1 ? maxHeight : nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if showsFull {
+                if expanded && !autoExpanded && !shortByLines, maxHeight > 1, fullHeight > maxHeight + 1 {
+                    ScrollView(.vertical, showsIndicators: true) {
+                        Text(fullCaption)
+                            .font(.subheadline)
+                            .foregroundStyle(foreground)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("douyin.description")
+                    }
+                    .frame(maxHeight: scrollLimit)
+                } else {
+                    Text(fullCaption)
+                        .font(.subheadline)
+                        .foregroundStyle(foreground)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("douyin.description")
+                        .background(alignment: .topLeading) { measure }
+                }
+                if !autoExpanded && !shortByLines && expanded {
+                    Button("收起") { withAnimation(.snappy) { expanded = false } }
+                        .font(.caption).foregroundStyle(secondary).buttonStyle(.plain)
+                        .padding(.vertical, 4)
+                        .accessibilityIdentifier("douyin.description.toggle")
+                }
+            } else {
+                Text(fullCaption)
+                    .font(.subheadline)
+                    .foregroundStyle(foreground)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("douyin.description")
+                    .background(alignment: .topLeading) { measure }
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation(.snappy) { expanded = true } }
+                Button("展开") { withAnimation(.snappy) { expanded = true } }
+                    .font(.caption.weight(.semibold)).foregroundStyle(secondary).buttonStyle(.plain)
+                    .padding(.vertical, 4)
+                    .accessibilityIdentifier("douyin.description.toggle")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: text) { _, _ in expanded = false }
+        .environment(\.openURL, OpenURLAction { url in
+            guard let name = DYHashtag.searchName(from: url), let searchHashtag else { return .discarded }
+            searchHashtag(name)
+            return .handled
+        })
+    }
+
+    private var measure: some View {
+        Text(fullCaption)
+            .font(.subheadline)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: max(width - 1, 1), alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+            .hidden().accessibilityHidden(true)
+    }
+}

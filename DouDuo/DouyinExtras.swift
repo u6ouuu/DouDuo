@@ -934,12 +934,17 @@ enum DYDanmakuPolicy {
     static let densityKey = "douyin_video_danmaku_density_v1"
     /// 弹幕显示区域（设置 → 弹幕 → 弹幕位置）
     static let areaKey = "dy_danmaku_area_v1"
+    /// 自定义弹幕带：顶边占屏高比例、带子高度占屏高比例（设置里直接拖动调整）
+    static let customTopKey = "dy_danmaku_custom_top_v1"
+    static let customHeightKey = "dy_danmaku_custom_height_v1"
+    static let defaultCustomTop: Double = 0.14
+    static let defaultCustomHeight: Double = 0.24
     /// 10 秒内重复弹幕去重：固定开
     static let deduplicate = true
 
     /// 弹幕飘在屏幕的哪一块：顶部（默认，上方 1/3）/ 中部 / 底部 / 全屏
     enum Area: String, CaseIterable, Identifiable {
-        case top, middle, bottom, full
+        case top, middle, bottom, full, custom
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -947,6 +952,7 @@ enum DYDanmakuPolicy {
             case .middle: "中部"
             case .bottom: "底部"
             case .full: "全屏"
+            case .custom: "自定义"
             }
         }
         var subtitle: String {
@@ -955,6 +961,7 @@ enum DYDanmakuPolicy {
             case .middle: "屏幕中间三分之一"
             case .bottom: "屏幕下方三分之一，避开博主名和右侧按钮"
             case .full: "从标题栏下方铺到屏幕底部（避开最下面的文案区）"
+            case .custom: "自己拖动弹幕带到合适的位置"
             }
         }
     }
@@ -975,12 +982,20 @@ enum DYDanmakuPolicy {
     struct Region { let top: CGFloat; let bottom: CGFloat; let lanes: Int }
     struct Placed { let d: DYDanmaku; let lane: Int; let width: CGFloat; let dur: Double; let start: Double }
 
-    static func region(height: CGFloat, topInset: CGFloat, density: Density, area: Area = .top) -> Region {
+    static func region(height: CGFloat, topInset: CGFloat, density: Density, area: Area = .top,
+                       customTop: Double = defaultCustomTop, customHeight: Double = defaultCustomHeight) -> Region {
         guard height.isFinite, height >= 0, topInset.isFinite else { return Region(top: 0, bottom: 0, lanes: 0) }
         // 避开状态栏 / 顶栏 / 标题栏的安全高度
         let safeTop = max(0, topInset) + 100
         let top: CGFloat, bottom: CGFloat
         switch area {
+        case .custom:
+            // 自定义：按整屏高度比例换算，至少避开最顶部状态栏一点
+            let fracTop = CGFloat(min(max(customTop, 0.02), 0.94))
+            let fracHeight = CGFloat(min(max(customHeight, 0.06), 0.5))
+            top = max(height * fracTop, 44)
+            bottom = min(height, top + height * fracHeight)
+        case .top:
         case .top:
             top = safeTop; bottom = height / 3
         case .middle:
@@ -1116,6 +1131,8 @@ struct DYDanmakuLayer: View {
     let topInset: CGFloat
     @AppStorage(DYDanmakuPolicy.densityKey) private var densityRaw = DYDanmakuPolicy.Density.standard.rawValue
     @AppStorage(DYDanmakuPolicy.areaKey) private var areaRaw = DYDanmakuPolicy.Area.top.rawValue
+    @AppStorage(DYDanmakuPolicy.customTopKey) private var customTop = DYDanmakuPolicy.defaultCustomTop
+    @AppStorage(DYDanmakuPolicy.customHeightKey) private var customHeight = DYDanmakuPolicy.defaultCustomHeight
     @AppStorage(DYDanmakuStyle.fontSizeKey) private var fontSizeSetting = DYDanmakuStyle.defaultFontSize
     @AppStorage(DYDanmakuStyle.opacityKey) private var opacitySetting = DYDanmakuStyle.defaultOpacity
     private let deduplicate = DYDanmakuPolicy.deduplicate
@@ -1136,7 +1153,8 @@ struct DYDanmakuLayer: View {
             let area = DYDanmakuPolicy.Area(rawValue: areaRaw) ?? .top
             let region = DYDanmakuPolicy.region(height: g.size.height,
                                                 topInset: max(topInset, DYDuoMetrics.windowSafeTop),
-                                                density: density, area: area)
+                                                density: density, area: area,
+                                                customTop: customTop, customHeight: customHeight)
             // 字号变大后轨道变高：按新行高重算这块区域能放几条轨道
             let lanes = min(density.maxLanes, Int(max(0, (region.bottom - region.top) / DYDanmakuStyle.laneHeight)))
             DYDanmakuLiveSurface(items: renderItems, clock: clock, regionTop: region.top,

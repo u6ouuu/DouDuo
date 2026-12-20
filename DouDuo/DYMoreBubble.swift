@@ -150,7 +150,7 @@ struct DYMoreBubbleView: View {
                     .font(.system(size: 20, weight: .medium, design: .rounded))
                     .foregroundStyle(on ? accent : theme.media.onMedia.color(for: scheme))
                     .frame(width: 46, height: 46)
-                    .background(Circle().fill(on ? accent.opacity(0.22) : theme.media.onMedia.color(for: scheme).opacity(0.1)))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? accent.opacity(0.22) : theme.media.onMedia.color(for: scheme).opacity(0.1)))
                 Text(item.title)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(theme.media.onMedia.color(for: scheme).opacity(on ? 1 : 0.85))
@@ -179,5 +179,217 @@ struct DYMoreBubbleButton<Label: View>: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .accessibilityLabel("更多")
             .accessibilityIdentifier(id)
+    }
+}
+
+
+// MARK: - v8 抖音新版底部「更多」菜单（默认/简洁/极简 长按屏幕中间呼出）
+
+private struct DYSheetBlurBackground: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let v = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        v.backgroundColor = UIColor(white: 0.06, alpha: 0.55)
+        return v
+    }
+    func updateUIView(_ uiView: UIVisualEffectView, context: Context) {}
+}
+
+/// 抖音新版长按菜单：底部毛玻璃抽屉 + 顶部 4 列分隔长卡片 + 3 列圆角方块卡片 + 底部列表卡片（倍速胶囊行 / 普通行）
+struct DYUpstreamMoreSheet: View {
+    let items: [DYConceptMoreItem]
+    let onRate: (Double) -> Void
+    let onClose: () -> Void
+    @AppStorage("douyin_playback_rate_v1") private var rate = 1.0
+
+    private let accent = Color(red: 1.0, green: 0.20, blue: 0.31)
+    private let speeds: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+    private let cardFill = Color.white.opacity(0.09)
+
+    private func find(_ id: String) -> DYConceptMoreItem? { items.first { $0.id == id } }
+
+    private var topItems: [DYConceptMoreItem] {
+        var out: [DYConceptMoreItem] = []
+        if let s = find("douyin.more.search") { out.append(s) }
+        if let v = find("douyin.copy.caption") { out.append(v) }
+        if let v = find("douyin.save") { out.append(v) }
+        if let v = find(DYVideoFit.moreIdentifier) { out.append(v) }
+        if out.count < 4, let v = find("douyin.quick.bgplay") { out.append(v) }
+        return Array(out.prefix(4))
+    }
+    private var topIDs: Set<String> { Set(topItems.map(\.id)) }
+    private var tileItems: [DYConceptMoreItem] {
+        let reserved: Set<String> = ["douyin.dislike", "douyin.settings", "douyin.quick.speed"]
+        return items.filter { !topIDs.contains($0.id) && !reserved.contains($0.id) }
+    }
+    private var speedItem: DYConceptMoreItem? { find("douyin.quick.speed") }
+    private var listItems: [DYConceptMoreItem] {
+        items.filter { $0.id == "douyin.dislike" || $0.id == "douyin.settings" }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("更多").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                Spacer()
+                Button { onClose() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Color.white.opacity(0.12)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("关闭")
+                .accessibilityIdentifier("douyin.more.close")
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 10) {
+                    if !topItems.isEmpty { topCard }
+                    if !tileItems.isEmpty { tileGrid }
+                    if speedItem != nil || !listItems.isEmpty { listCard }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 18)
+            }
+        }
+        .background(DYSheetBlurBackground().ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("douyin.morePanel")
+    }
+
+    private var topCard: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(topItems.enumerated()), id: \.element.id) { idx, item in
+                if idx > 0 {
+                    Rectangle().fill(Color.white.opacity(0.10)).frame(width: 1, height: 36)
+                }
+                sheetButton(item, height: 76) {
+                    VStack(spacing: 8) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(color(item))
+                        Text(item.title)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.92))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
+            }
+        }
+        .frame(height: 78)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(cardFill))
+    }
+
+    private var tileGrid: some View {
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+        return LazyVGrid(columns: cols, spacing: 8) {
+            ForEach(tileItems) { item in
+                sheetButton(item, height: 88) {
+                    VStack(spacing: 8) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 23, weight: .medium))
+                            .foregroundStyle(color(item))
+                        Text(item.title)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.92))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(item.isOn == true ? accent.opacity(0.20) : cardFill))
+                .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
+            }
+        }
+    }
+
+    private var listCard: some View {
+        VStack(spacing: 0) {
+            if speedItem != nil {
+                HStack(spacing: 8) {
+                    Image(systemName: "speedometer")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 26)
+                    Text("倍速")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 0) {
+                        ForEach(speeds, id: \.self) { v in
+                            Button { onRate(v) } label: {
+                                Text(v == 1 ? "1.0" : String(format: "%g", v))
+                                    .font(.system(size: 13, weight: abs(v - rate) < 0.01 ? .bold : .medium).monospacedDigit())
+                                    .foregroundStyle(abs(v - rate) < 0.01 ? accent : Color.white.opacity(0.55))
+                                    .padding(.horizontal, 5)
+                                    .frame(minWidth: 28, minHeight: 34)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 54)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("douyin.quick.speed")
+                if !listItems.isEmpty { divider }
+            }
+            ForEach(Array(listItems.enumerated()), id: \.element.id) { idx, item in
+                if idx > 0 { divider }
+                sheetButton(item, height: 50) {
+                    HStack(spacing: 12) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(.white)
+                            .frame(width: 26)
+                        Text(item.title)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        if item.id == "douyin.settings" {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.4))
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(cardFill))
+    }
+
+    private var divider: some View {
+        Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.6).padding(.horizontal, 14)
+    }
+
+    private func color(_ item: DYConceptMoreItem) -> Color {
+        item.isOn == true ? accent : .white
+    }
+
+    private func sheetButton<C: View>(_ item: DYConceptMoreItem, height: CGFloat, @ViewBuilder content: () -> C) -> some View {
+        Button {
+            if item.closes {
+                onClose()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { item.action() }
+            } else {
+                item.action()
+            }
+        } label: {
+            content().frame(height: height).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityIdentifier(item.id)
     }
 }

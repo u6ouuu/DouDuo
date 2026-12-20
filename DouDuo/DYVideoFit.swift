@@ -69,8 +69,18 @@ enum DYVideoFit {
         (videoAspect < 1) == (screenAspect < 1)
     }
 
+    /// 同方向铺满时最多允许多少画面被裁掉：超过就改成完整显示（两侧/上下由模糊背景补齐），避免显示不完整。
+    static let maxCropFraction: Double = 0.06
+
+    static func cropFraction(videoAspect: Double, screenAspect: Double) -> Double {
+        guard videoAspect > 0, screenAspect > 0 else { return 0 }
+        let hi = max(videoAspect, screenAspect), lo = min(videoAspect, screenAspect)
+        return Double((hi - lo) / hi)
+    }
+
     static func presentation(fillWidth: Bool, videoAspect: Double, screenAspect: Double) -> Presentation {
-        (fillWidth && sameOrientation(videoAspect: videoAspect, screenAspect: screenAspect)) ? .aspectFill : .aspectFit
+        guard fillWidth, sameOrientation(videoAspect: videoAspect, screenAspect: screenAspect) else { return .aspectFit }
+        return cropFraction(videoAspect: videoAspect, screenAspect: screenAspect) <= maxCropFraction ? .aspectFill : .aspectFit
     }
 
     /// 全屏容器不变。Fit 时返回居中内容尺寸，短边留给环境光。

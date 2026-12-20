@@ -10,7 +10,7 @@ enum DYDoubleTapOption {
 
 /// 本仓库（iOS 17 适配版）的版本标识：版本号沿用上游 3.1.0 (159) 不动，「关于」里用单独的适配版本区分。
 enum DDAdaptation {
-    static let release = "v7"
+    static let release = "v8"
     static let repo = "u6ouuu/DouDuo"
     static let upstreamRepo = "81199000/DouDuo"
     static var repoURL: URL { URL(string: "https://github.com/\(repo)")! }
@@ -24,6 +24,7 @@ enum DDAdaptation {
     v5  进度条显示时长；更多菜单加「复制文案」；作者页加「复制简介」「保存头像」
     v6  聊天页头像胶囊移到右上角；评论区圆角收小、输入栏重排、打 @ 出最近联系好友；修输入栏压 Home 条
     v7  进度条时长贴合进度条；「双击打开评论」改为可选开关（开启才关双击点赞、隐藏评论键）；顶栏按官方布局左页签 / 右图标；弹幕显示位置可选；关于页区分原版与适配版；包名改为 com.u6ouuu.douduo17
+    v8  更多菜单改为抖音新版底部毛玻璃分组卡片，常用项前排；去掉「···」圆钮改长按屏幕中间呼出（两侧长按仍 2 倍速）；短文案自动展开、展开后信息块整体落在视频下方不遮挡；弹幕位置新增「自定义」可拖动；修复横屏 / 竖屏全屏视频显示不完整（裁切超过 6% 自动改为完整显示）；进度条时间两端对齐、顶栏与内容左右对齐
     """
 }
 
@@ -54,6 +55,8 @@ struct DYSettingsScreen: View {
     @AppStorage(DYLaunchMute.key) private var launchMuted = false
     @AppStorage(DYDoubleTapOption.key) private var doubleTapComments = DYDoubleTapOption.default
     @AppStorage(DYDanmakuPolicy.areaKey) private var danmakuArea = DYDanmakuPolicy.Area.top.rawValue
+    @AppStorage(DYDanmakuPolicy.customTopKey) private var danmakuCustomTop = DYDanmakuPolicy.defaultCustomTop
+    @AppStorage(DYDanmakuPolicy.customHeightKey) private var danmakuCustomHeight = DYDanmakuPolicy.defaultCustomHeight
     @AppStorage(DYHashtagFilter.storageKey) private var blockedHashtags = ""
     @AppStorage(DYFeedExtras.liveKey) private var feedLive = true
     @AppStorage(DYFeedExtras.adKey) private var feedAds = true
@@ -234,6 +237,18 @@ struct DYSettingsScreen: View {
                             .accessibilityIdentifier("douyin.danmaku.area")
                         }
                         .padding(.leading, 16)
+                        if danmakuArea == DYDanmakuPolicy.Area.custom.rawValue {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("上下拖动半透明弹幕带，松手即保存（所有视频通用）")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                DYDanmakuBandEditor(top: $danmakuCustomTop, height: $danmakuCustomHeight)
+                                    .frame(height: 230)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .padding(.leading, 16)
+                            .padding(.vertical, 6)
+                            .accessibilityIdentifier("douyin.danmaku.customEditor")
+                        }
                         DDSettingRow(icon: "textformat.size", tint: DDSettingTint.orange, title: "弹幕字体大小", subtitle: "\(Int(danmakuFontSize.rounded())) pt") {
                             Slider(value: $danmakuFontSize, in: DYDanmakuStyle.fontSizeRange, step: 1)
                                 .frame(width: 150)
@@ -617,6 +632,74 @@ private struct DYTwoFingerSettingRow: View {
             }
             .labelsHidden()
             .accessibilityIdentifier("settings.twoFinger.\(dir)")
+        }
+    }
+}
+
+
+/// 弹幕「自定义」位置编辑：一个小手机屏幕示意，直接手指拖动半透明弹幕带上下移动
+private struct DYDanmakuBandEditor: View {
+    @Binding var top: Double
+    @Binding var height: Double
+    @State private var dragStart: Double?
+
+    var body: some View {
+        GeometryReader { g in
+            let w: CGFloat = 132
+            let h: CGFloat = g.size.height
+            let bandH = max(18, CGFloat(height) * h)
+            let y = CGFloat(top) * h
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.40, blue: 0.36), Color(red: 0.80, green: 0.76, blue: 0.66)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .overlay(alignment: .top) {
+                        Capsule().fill(.white.opacity(0.55)).frame(width: 34, height: 5).padding(.top, 7)
+                    }
+                    .overlay(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Capsule().fill(.white.opacity(0.85)).frame(width: 36, height: 8)
+                            Capsule().fill(.white.opacity(0.5)).frame(width: 70, height: 6)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                    }
+                // 弹幕带
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color(red: 1.0, green: 0.23, blue: 0.34).opacity(0.22))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(Color(red: 1.0, green: 0.23, blue: 0.34), lineWidth: 1.2))
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(0..<2, id: \.self) { i in
+                            Capsule().fill(.white.opacity(0.92)).frame(width: i == 0 ? 78 : 56, height: 7)
+                                .offset(x: i == 0 ? 8 : 26)
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    Image(systemName: "arrow.up.and.down")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color(red: 1.0, green: 0.23, blue: 0.34)))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, 5)
+                }
+                .frame(width: w - 14, height: bandH)
+                .offset(x: 7, y: y)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        if dragStart == nil { dragStart = top }
+                        let start = dragStart ?? top
+                        let candidate = start + Double(v.translation.height / max(h, 1))
+                        top = min(max(candidate, 0.02), max(0.02, 1 - height - 0.03))
+                    }
+                    .onEnded { _ in dragStart = nil })
+                .accessibilityIdentifier("douyin.danmaku.customBand")
+            }
+            .frame(width: w, height: h)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
     }
 }

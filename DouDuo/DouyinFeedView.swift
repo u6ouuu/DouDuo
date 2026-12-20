@@ -2877,8 +2877,8 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     /// 不再是 6 个入口等宽居中一排（搜索夹在文字和头像中间像第 5 个字）。
     private var topBar: some View {
         ViewThatFits(in: .horizontal) {
-            topBarRow(spacing: 20, side: 18)
-            topBarRow(spacing: 16, side: 14)
+            topBarRow(spacing: 20, side: 14)
+            topBarRow(spacing: 16, side: 12)
             topBarRow(spacing: 12, side: 10)
         }
         .themeShadow(.mediaLabel)
@@ -5015,6 +5015,8 @@ struct DYUpstreamVideoPage: View {
     @State private var showForwardBubble = false
     @State private var shareAnchor: CGRect = .zero
     @State private var saving = false
+    @State private var pageSize: CGSize = .zero
+    @State private var showMoreSheet = false
     @FocusState private var danmakuFocused: Bool
     @StateObject private var dm = DYDanmakuModel()
     @AppStorage(DYVideoFit.preferenceKey) private var autoFit = true
@@ -5085,6 +5087,7 @@ struct DYUpstreamVideoPage: View {
                                         videoAspect: item.height > 0 ? item.width / item.height : 0,
                                         headEndSeconds: nil,
                                         continuationURL: nil,
+                                        onContextMenu: { if !chromeHidden { showMoreSheet = true } },
                                         boost: boost)
                         .environment(\.duoCleanScreen, immersed)
                 }
@@ -5177,6 +5180,17 @@ struct DYUpstreamVideoPage: View {
         .preference(key: DYFeedInputActivePreference.self, value: isCurrent && dm.showInput)
         .preference(key: DYFeedComposerPreference.self, value: composerEntry)
         .preference(key: DYFeedRailPreference.self, value: railEntry(fg))
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
+        .sheet(isPresented: $showMoreSheet) {
+            DYUpstreamMoreSheet(items: moreItems, onRate: { v in
+                playbackRate = v
+                DYActionHUD.show(v == 1 ? "正常速度" : String(format: "%g 倍速", v), icon: "speedometer")
+            }, onClose: { showMoreSheet = false })
+            .presentationDetents([.height(620)])
+            .presentationCornerRadius(22)
+            .presentationDragIndicator(.visible)
+            .presentationBackground(.clear)
+        }
         .modifier(DYForwardBubblePresentation(item: item, isPresented: $showForwardBubble, anchor: shareAnchor,
                                               fromOfflineLibrary: usesOfflineFile,
                                               onlineActionsAllowed: offlinePlayback?.onlineActionsAllowed != false))
@@ -5302,14 +5316,33 @@ struct DYUpstreamVideoPage: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             if !item.desc.isEmpty {
-                DYExpandableTitle(text: item.desc, foreground: fg,
+                // v8：短文案自动展开；展开后的全文限制在视频下沿以下的剩余高度内滚动
+                DYAdaptiveCaption(text: item.desc, foreground: fg,
                                   secondary: theme.media.onMediaSecondary.color(for: scheme),
                                   hashtagNames: item.hashtagNames ?? [],
-                                  inlineToggle: true)
+                                  maxHeight: max(56, (infoMaxBlockHeight ?? 520) - ((item.product != nil || showsDanmakuEntry) ? 100 : 68)))
             }
             // 不放音乐行：同款音乐的作品列表接口（music/aweme）被风控拦着，点了也去不了
         }
+        .frame(maxHeight: infoMaxBlockHeight, alignment: .bottom)
         .themeShadow(.mediaLabel)
+    }
+
+    /// 竖屏 fit 后视频画面底边在当前页面坐标系里的 y（铺满/异形屏返回 nil，不限制）
+    private var fittedVideoBottom: CGFloat? {
+        guard item.images.isEmpty, pageSize.height > 1, pageSize.width > 1, item.height > 0 else { return nil }
+        let aspect = Double(item.width) / Double(item.height)
+        let fitted = DYVideoFit.contentSize(container: pageSize, videoAspect: aspect, fillWidth: autoFit)
+        guard fitted.height < pageSize.height - 2 else { return nil }
+        let bias = DYVideoFit.fitVerticalBias(viewport: pageSize, fitted: fitted, isDuo: DYDuoMetrics.isDuoHardware)
+        return pageSize.height / 2 + fitted.height / 2 + bias
+    }
+
+    /// 文案/头像信息块允许占用的最大高度：顶部不得高于视频底边 + 8pt
+    private var infoMaxBlockHeight: CGFloat? {
+        guard let bottom = fittedVideoBottom else { return nil }
+        let pad = max(insets.bottom, 18) + (item.images.isEmpty ? 36 : 24)
+        return max(120, pageSize.height - (bottom + 8) - pad)
     }
 
     /// 小红书式右侧栏：一根竖向液态玻璃胶囊（赞 / 评论 / 收藏 / 搜索，数字在图标下），下方单独一颗「更多」圆按钮
@@ -5388,9 +5421,8 @@ struct DYUpstreamVideoPage: View {
                 .accessibilityHidden(chromeHidden)
             if immersed {
                 DYImmersiveExitButton(tint: fg) { withAnimation(.easeOut(duration: 0.2)) { immersive.on = false } }
-            } else {
-                moreMenu(fg)
             }
+            // v8：「···」更多圆钮已移除；长按屏幕中间呼出抖音新版底部菜单
         }
         .themeShadow(.mediaLabel)
     }
