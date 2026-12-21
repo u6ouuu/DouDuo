@@ -1785,8 +1785,17 @@ struct DYMessagesScreen: View {
     }
 
     private var chatOptionsButton: some View {
-        Button("更多", systemImage: "ellipsis") { showChatOptions = true }
-            .tint(.primary)
+        Button { showChatOptions = true } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color.primary.opacity(0.12)))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+            .buttonStyle(.plain)
+            .accessibilityLabel("更多")
             .accessibilityIdentifier("douyin.messages.more")
             .popover(isPresented: $showChatOptions) {
                 if let web = chatModel.web, let id = navigation.chatID {
@@ -2536,20 +2545,16 @@ struct DYMessagesScreen: View {
     }
 
     private var rootBackButton: some View {
-        Button("返回", systemImage: "chevron.backward") { if let onClose { onClose() } else { dismissRoot() } }
-            .labelStyle(.iconOnly)
-            .tint(.primary)
-            .frame(minWidth: 44, minHeight: 44)
-            .accessibilityIdentifier("douyin.messages.close")
+        DYToolbarCircleButton(systemImage: "chevron.backward", label: "返回",
+                              identifier: "douyin.messages.close") {
+            if let onClose { onClose() } else { dismissRoot() }
+        }
     }
 
     private var detailBackButton: some View {
-        Button("返回", systemImage: "chevron.backward", action: backFromMessage)
-            .labelStyle(.iconOnly)
-            .tint(.primary)
-            .frame(minWidth: 44, minHeight: 44)
+        DYToolbarCircleButton(systemImage: "chevron.backward", label: "返回",
+                              identifier: "douyin.messages.back", action: backFromMessage)
             .disabled(openingChat != nil)
-            .accessibilityIdentifier("douyin.messages.back")
     }
 
     /// 右侧竖栏里的四个分类：互动 / 粉丝 / 系统 / 陌生人，竖着排，带未读角标

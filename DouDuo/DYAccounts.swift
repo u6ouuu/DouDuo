@@ -360,6 +360,7 @@ extension Notification.Name {
 /// 「我的」→ 账号：列出存着的账号，切换 / 添加 / 退出 / 移除
 struct DYAccountsScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var store = DYAccountStore.shared
     /// 切换 / 退出完成后让外层重载（签名页 + 推荐流 + 我的）
     let onChanged: () -> Void
@@ -370,69 +371,196 @@ struct DYAccountsScreen: View {
     @State private var confirmSignOut = false
     @State private var removing: DYSavedAccount?
 
+    private let accent = Color(red: 1.0, green: 0.20, blue: 0.33)
+
+    private var sheetHeight: CGFloat {
+        let rows = CGFloat(max(store.accounts.count, 1)) * 78
+        let extra: CGFloat = (store.currentID != nil ? 54 : 0) + (failed == nil ? 0 : 42)
+        return min(620, max(300, 188 + rows + extra))
+    }
+
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(store.accounts) { a in
-                        Button {
-                            guard working == nil else { return }
-                            working = a.id
-                            Task {
-                                // 打勾只代表记录里的当前账号；本机登录 cookie 已经丢了时点它要把快照换回来，不能当成无操作
-                                if a.id == store.currentID, await DYLoginState.hasSession() { working = nil; return }
-                                let ok = await store.switchTo(a)
-                                working = nil
-                                if ok { onChanged(); dismiss() }
-                                else { failed = "「\(a.name)」的登录已失效，请移除后重新添加" }
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("切换账号")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+                DYToolbarCircleButton(systemImage: "xmark", label: "关闭",
+                                      identifier: "douyin.account.close") { dismiss() }
+            }
+            .padding(.leading, 20)
+            .padding(.trailing, 6)
+            .padding(.top, 8)
+            .frame(height: 52)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 0) {
+                    ForEach(Array(store.accounts.enumerated()), id: \.element.id) { idx, a in
+                        if idx > 0 { divider }
+                        Button { switchAccount(a) } label: { accountRow(a) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("douyin.account.\(a.id)")
+                            .contextMenu {
+                                Button("移除账号", systemImage: "trash", role: .destructive) { removing = a }
                             }
-                        } label: { row(a) }
-                        .accessibilityIdentifier("douyin.account.\(a.id)")
-                        .swipeActions {
-                            Button("移除", role: .destructive) { removing = a }
-                        }
                     }
-                } header: { Text("已保存的账号") } footer: {
-                    Text("登录过的账号会存在这台手机上，点一下直接切换，不用重新输验证码。抖音那边登录失效后需要重新添加。")
-                }
-                Section {
-                    Button("添加账号", systemImage: "person.badge.plus") { onAddAccount(); dismiss() }
+                    if store.accounts.isEmpty {
+                        Text("还没有保存的账号")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.primary.opacity(0.52))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 18)
+                    }
+                    divider
+                    Button { onAddAccount(); dismiss() } label: { addRow }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("douyin.account.add")
                     if store.currentID != nil {
-                        Button("退出当前账号", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
-                            .accessibilityIdentifier("douyin.account.signout")
+                        divider
+                        Button { confirmSignOut = true } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: "rectangle.portrait.and.arrow.right")
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text("退出当前账号")
+                                    .font(.system(size: 14, weight: .medium))
+                                Spacer(minLength: 0)
+                            }
+                            .foregroundStyle(Color(red: 1.0, green: 0.29, blue: 0.27))
+                            .padding(.horizontal, 20)
+                            .frame(height: 52)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("douyin.account.signout")
                     }
+                    if let failed {
+                        Text(failed)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color(red: 1.0, green: 0.34, blue: 0.32))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 8)
+                            .accessibilityIdentifier("douyin.account.error")
+                    }
+                    Text("长按账号可移除")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.primary.opacity(0.38))
+                        .padding(.top, 12)
+                        .padding(.bottom, 14)
                 }
-                if let failed { Section { Text(failed).foregroundStyle(.red).font(.footnote) } }
             }
-            #if DEBUG
-            .onAppear { store.seedFakeAccountsIfNeeded() }
-            #endif
-            .navigationTitle("账号")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭", systemImage: "xmark") { dismiss() } } }
-            .confirmationDialog("退出当前账号？", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button("退出", role: .destructive) {
-                    Task { await store.signOut(forget: true); onChanged(); dismiss() }
-                }
-            } message: { Text("会删除这个账号在本机的登录信息和消息缓存，下次要重新登录。") }
-            .confirmationDialog("移除「\(removing?.name ?? "")」？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                                titleVisibility: .visible) {
-                Button("移除", role: .destructive) { if let r = removing { store.remove(r) }; removing = nil }
-            } message: { Text("会删除这个账号在本机的登录信息和消息缓存，下次要重新登录。") }
+        }
+        .background(Color(uiColor: .secondarySystemGroupedBackground).ignoresSafeArea())
+        #if DEBUG
+        .onAppear { store.seedFakeAccountsIfNeeded() }
+        #endif
+        .presentationDetents([.height(sheetHeight)])
+        .presentationCornerRadius(28)
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Color(uiColor: .secondarySystemGroupedBackground))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("douyin.accounts.sheet")
+        .confirmationDialog("退出当前账号？", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("退出", role: .destructive) {
+                Task { await store.signOut(forget: true); onChanged(); dismiss() }
+            }
+        } message: { Text("会删除这个账号在本机的登录信息和消息缓存，下次要重新登录。") }
+        .confirmationDialog("移除「\(removing?.name ?? "")」？",
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible) {
+            Button("移除", role: .destructive) { if let r = removing { store.remove(r) }; removing = nil }
+        } message: { Text("会删除这个账号在本机的登录信息和消息缓存，下次要重新登录。") }
+    }
+
+    private func switchAccount(_ a: DYSavedAccount) {
+        guard working == nil else { return }
+        working = a.id
+        failed = nil
+        Task {
+            // 打勾只代表记录里的当前账号；本机登录 cookie 已经丢了时点它要把快照换回来，不能当成无操作
+            if a.id == store.currentID, await DYLoginState.hasSession() { working = nil; return }
+            let ok = await store.switchTo(a)
+            working = nil
+            if ok { onChanged(); dismiss() }
+            else { failed = "「\(a.name)」的登录已失效，请移除后重新添加" }
         }
     }
 
-    private func row(_ a: DYSavedAccount) -> some View {
-        HStack(spacing: 12) {
-            CachedAsyncImage(url: a.avatar.flatMap(URL.init(string:))) { img in img.resizable().scaledToFill() }
-                placeholder: { Color.primary.opacity(0.1) }
-                .frame(width: 40, height: 40).clipShape(Circle())
-            Text(a.name).foregroundStyle(.primary)
-            Spacer()
-            if working == a.id { ProgressView() }
-            else if a.id == store.currentID { Image(systemName: "checkmark").foregroundStyle(.tint) }
+    private func accountRow(_ a: DYSavedAccount) -> some View {
+        let isCurrent = a.id == store.currentID
+        return HStack(spacing: 14) {
+            CachedAsyncImage(url: a.avatar.flatMap(URL.init(string:))) { img in
+                img.resizable().scaledToFill()
+            } placeholder: {
+                Color.primary.opacity(0.10)
+            }
+            .frame(width: 52, height: 52)
+            .clipShape(Circle())
+            .overlay {
+                if isCurrent {
+                    Circle().strokeBorder(accent.opacity(0.9), lineWidth: 1.5)
+                }
+            }
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(a.name)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+                Text(isCurrent ? "当前账号 · 抖音号 \(a.id)" : "抖音号 \(a.id)")
+                    .font(.system(size: 12, weight: .regular).monospacedDigit())
+                    .foregroundStyle(Color.primary.opacity(0.52))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: 8)
+            if working == a.id {
+                ProgressView().controlSize(.small).tint(Color.primary.opacity(0.7))
+            } else if isCurrent {
+                ZStack {
+                    Circle().fill(accent).frame(width: 26, height: 26)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityLabel("当前账号")
+            } else {
+                Circle()
+                    .strokeBorder(Color.primary.opacity(0.24), lineWidth: 1.5)
+                    .frame(width: 26, height: 26)
+                    .accessibilityLabel("未选择")
+            }
         }
+        .padding(.horizontal, 20)
+        .frame(minHeight: 76)
+        .contentShape(Rectangle())
+    }
+
+    private var addRow: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().fill(Color.primary.opacity(0.10)).frame(width: 52, height: 52)
+                Image(systemName: "plus")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.72))
+            }
+            Text("添加或注册新账号")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Color.primary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .frame(minHeight: 72)
+        .contentShape(Rectangle())
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.06))
+            .frame(height: 0.5)
+            .padding(.leading, 86)
     }
 }
 

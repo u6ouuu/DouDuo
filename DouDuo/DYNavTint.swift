@@ -174,7 +174,7 @@ struct DYNavTintScreen: View {
                 Text("浅色底（白、黄、浅色自定义）时图标自动换成深色。")
             }
         }
-        .navigationTitle("导航胶囊颜色")
+        .navigationTitle("底部导航栏颜色")
         .navigationBarTitleDisplayMode(.inline)
     }
 

@@ -71,7 +71,7 @@ class TikTokConceptMode(unittest.TestCase):
 
     def test_settings_groups(self):
         settings = (ROOT / 'DouDuo' / 'DYSettingsScreen.swift').read_text()
-        group = settings.split('if DDChromeMode.isConceptRail(chromeMode) {', 1)[1].split('header: { Text("胶囊") }')[0]
+        group = settings.split('if DDChromeMode.isConceptRail(chromeMode) {', 1)[1].split('header: { Text("按钮列与导航") }')[0]
         self.assertIn('settings.navTint', group)
         self.assertIn('settings.navSlots', group)
         duo = group.split('if DYDuoMetrics.isDuoHardware')[1]
@@ -99,7 +99,7 @@ class TikTokConceptMode(unittest.TestCase):
     def test_settings_nav_slots_for_both(self):
         i = SETTINGS.index("DYConceptNavSlotsScreen()")
         self.assertLess(SETTINGS.index("if DDChromeMode.isConceptRail(chromeMode) {"), i)
-        self.assertLess(i, SETTINGS.index('header: { Text("胶囊") }'))
+        self.assertLess(i, SETTINGS.index('header: { Text("按钮列与导航") }'))
 
 
 if __name__ == "__main__":

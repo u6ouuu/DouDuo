@@ -165,9 +165,12 @@ enum DYDetachedRail {
 }
 
 struct DYCircleRailColumn: View {
+    enum Style { case glass, plain }
     let slots: [DYRailSlot]
     var blocksTap: () -> Bool = { false }
     var boost: DYBoostControl? = nil
+    /// 简洁 / 极简视频页用官方式无底圆圈：实心图标 + 数字，不挡画面；频道导航仍保留小圆玻璃底。
+    var style: Style = .glass
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var scheme
     @Environment(\.verticalSizeClass) private var vSize
@@ -185,10 +188,18 @@ struct DYCircleRailColumn: View {
     private func item(_ slot: DYRailSlot) -> some View {
         let button = Button(action: { if !blocksTap() { slot.action() } }) {
             VStack(spacing: DYDetachedRail.labelGap) {
-                glyph(slot)
-                    .frame(width: circle, height: circle)
-                    .contentShape(Circle())
-                    .ddMediaGlassCircle()
+                Group {
+                    if style == .plain {
+                        glyph(slot)
+                            .frame(width: circle, height: circle)
+                            .contentShape(Circle())
+                    } else {
+                        glyph(slot)
+                            .frame(width: circle, height: circle)
+                            .contentShape(Circle())
+                            .ddMediaGlassCircle()
+                    }
+                }
                 if !slot.text.isEmpty {
                     Text(slot.text)
                         .font(.system(size: short ? DYDetachedRail.shortLabelSize : DYDetachedRail.labelSize,
@@ -221,7 +232,7 @@ struct DYCircleRailColumn: View {
                 .frame(width: glyphSize(slot), height: glyphSize(slot))
         case .symbol(let name):
             Image(systemName: name)
-                .font(.system(size: glyphSize(slot), weight: .regular, design: .rounded))
+                .font(.system(size: glyphSize(slot), weight: style == .plain ? .semibold : .regular, design: .rounded))
                 .foregroundStyle(slot.tint)
         }
     }

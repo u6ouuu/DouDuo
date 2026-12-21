@@ -2616,9 +2616,14 @@ struct DYMineScreen: View {
                 .toolbar(embedded ? .hidden : .automatic, for: .navigationBar)
                 .toolbar {
                     if !embedded && !DDChromeMode.isClassic(chromeModeRaw) {
-                        ToolbarItem(placement: .navigation) { Button("返回", systemImage: "chevron.backward") { dismiss() } }
+                        ToolbarItem(placement: .navigation) {
+                            DYToolbarCircleButton(systemImage: "chevron.backward", label: "返回",
+                                                  identifier: "douyin.mine.back") { dismiss() }
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
                     }
                 }
+                .tint(Color.primary)
         }
         .onReceive(NotificationCenter.default.publisher(for: .dyOpenAccounts)) { _ in if embedded { showAccounts = true } }
         .sheet(isPresented: $showAccounts) {
@@ -2680,6 +2685,34 @@ struct DYMineScreen: View {
         } else if user != nil, models.isEmpty {
             models = [:]; Self.cachedModels = [:]; ensure(kind)
         }
+    }
+
+    /// 我的页操作按钮：纯色胶囊按钮（中性底 / 品牌玫红 / 危险红），替换系统蓝文字按钮。
+    private func mineActionButton(_ title: String, icon: String? = nil, prominent: Bool = false,
+                                  danger: Bool = false, identifier: String,
+                                  action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                Text(title)
+                    .font(.system(size: 12, weight: prominent ? .semibold : .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(prominent || danger ? Color.white : Color.primary.opacity(0.86))
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Capsule().fill(prominent ? theme.accent.color(for: scheme)
+                                                 : (danger ? theme.status.danger.color(for: scheme)
+                                                           : Color.primary.opacity(scheme == .dark ? 0.16 : 0.08))))
+            .frame(height: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(identifier)
     }
 
     private var content: some View {
@@ -2778,20 +2811,27 @@ struct DYMineScreen: View {
                     if kind.supportsBatch && !(kind == .collect && collectSub != .video) {
                         if managing {
                             Text("已选 \(picked.count)").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
-                            Button("全选") { picked = Set(models[kind]?.items.map(\.id) ?? []) }
-                                .font(.caption).accessibilityIdentifier("douyin.mine.batch.all")
-                            Button("完成") { managing = false; picked = [] }
-                                .font(.caption.weight(.semibold)).accessibilityIdentifier("douyin.mine.batch.done")
+                            mineActionButton("全选", icon: "checkmark.circle",
+                                             identifier: "douyin.mine.batch.all") {
+                                picked = Set(models[kind]?.items.map(\.id) ?? [])
+                            }
+                            mineActionButton("完成", icon: "checkmark", prominent: true,
+                                             identifier: "douyin.mine.batch.done") {
+                                managing = false; picked = []
+                            }
                         } else {
-                            Button("管理", systemImage: "checklist") { managing = true; picked = []; manageMsg = nil }
-                                .font(.caption).accessibilityIdentifier("douyin.mine.batch")
+                            mineActionButton("管理", icon: "checklist",
+                                             identifier: "douyin.mine.batch") {
+                                managing = true; picked = []; manageMsg = nil
+                            }
                         }
                     }
                     if kind == .history {
-                        Button(clearingHistory ? "清空中…" : "清空历史", systemImage: "trash") { confirmClearHistory = true }
-                            .font(.caption)
-                            .disabled(clearingHistory)
-                            .accessibilityIdentifier("douyin.mine.history.clear")
+                        mineActionButton(clearingHistory ? "清空中…" : "清空历史", icon: "trash", danger: true,
+                                         identifier: "douyin.mine.history.clear") {
+                            confirmClearHistory = true
+                        }
+                        .disabled(clearingHistory)
                     }
                 }
                 .padding(.horizontal, DYV12Metrics.pagePadding).padding(.bottom, 8)
@@ -3151,6 +3191,8 @@ private struct DYMineList: View {
         DYGrid(items: model.items, hasMore: model.hasMore, loading: model.loading, error: model.error,
                onLoadMore: { Task { await model.loadMore() } }, onOpen: onOpen, showsPlayCount: showsPlayCount,
                removeTitle: removeTitle, onRemove: onRemove, onRefresh: onRefresh, selection: selection)
+            // 视频流与上方资料卡 / 页签 / 管理行共用同一条 20pt 页边距，视觉严格对齐。
+            .padding(.horizontal, DYV12Metrics.pagePadding)
     }
 }
 
@@ -3247,6 +3289,8 @@ struct DYUserHeader: View {
         .padding(DYV12Metrics.modulePadding)
         .dyV12Card()
         .frame(maxWidth: .infinity, alignment: .leading)
+        // 进入主页时数量 / 资料卡保持即时出现，不再继承外层转场或隐式数字动画。
+        .transaction { $0.animation = nil }
     }
 
     private var avatarView: some View {
@@ -3449,20 +3493,19 @@ struct DYAuthorScreen: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
-            // 能点空白处 / 下滑关掉的 sheet 不再叠返回键（v9 的系统返回键在 sheet 里会被左缘返回条挡住）
-            if onClose == nil {
-                ToolbarItem(placement: .navigation) {
-                    Button("返回", systemImage: "chevron.backward", action: close)
-                        .accessibilityIdentifier("douyin.author.back")
-                }
-                .dyVerticalPreferred()
+            ToolbarItem(placement: .navigation) {
+                DYToolbarCircleButton(systemImage: "chevron.backward", label: "返回",
+                                      identifier: "douyin.author.back", action: close)
+                    .frame(minWidth: 44, minHeight: 44)
             }
+            .dyVerticalPreferred()
             ToolbarItem(placement: .primaryAction) { followButton }
                 .dyVerticalPreferred()
             // 右上角「···」：复制简介 / 保存头像始终可用；拉黑只对别人的主页给
             ToolbarItem(placement: .primaryAction) { moreMenu }
                 .dyVerticalPreferred()
         }
+        .tint(Color.primary)
         .alert(blocked ? "解除拉黑？" : "拉黑这个人？", isPresented: $confirmBlock) {
             Button(blocked ? "解除拉黑" : "拉黑", role: blocked ? nil : .destructive) { Task { await toggleBlock() } }
             Button("取消", role: .cancel) {}
@@ -3547,6 +3590,12 @@ struct DYAuthorScreen: View {
             }
         } label: {
             Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color.primary.opacity(0.12)))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel("更多")
         .accessibilityIdentifier("douyin.author.more")
@@ -3610,15 +3659,16 @@ struct DYAuthorScreen: View {
         }
     }
 
-    @ViewBuilder
     private var followButton: some View {
         let uid = followUID ?? author.uid
-        Button(followBusy ? "处理中" : (followed ? "已关注" : "关注"),
-               systemImage: followed ? "person.badge.minus" : "person.badge.plus") {
+        let title = followBusy ? "处理中" : (followed ? "已关注" : "关注")
+        return DYToolbarPillButton(title: title,
+                                   systemImage: followed ? "checkmark" : "person.badge.plus",
+                                   prominent: !followed,
+                                   identifier: "douyin.author.follow") {
             Task { await toggleFollow() }
         }
         .disabled(followBusy || uid == nil || uid?.isEmpty == true)
-        .accessibilityIdentifier("douyin.author.follow")
     }
 
     private func loadProfile(_ sec: String) async {

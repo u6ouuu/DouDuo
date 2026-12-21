@@ -9,7 +9,7 @@ struct DYStorageRing: View {
     @ScaledMetric(relativeTo: .title3) private var scaledSize: CGFloat = 158
     private var diameter: CGFloat { min(scaledSize, 200) }
     private var lineWidth: CGFloat { diameter * 0.20 }
-    static let appColor = Color.blue
+    static let appColor = DYV12Palette.accent
 
     static func color(for category: DYStorageFiles.Category) -> Color {
         switch category {

@@ -6,6 +6,8 @@ extension Notification.Name {
     /// 不切的话 playbackIsActive=false，seek 会被 canControlPlayback 拦掉，表现就是
     /// 预览小图能出来、松手却怎么都不播。
     static let dyRequestActivateVideo = Notification.Name("dyRequestActivateVideo")
+    /// 全屏控制层拖动进度条松手：通知当前视频页跳到指定秒数（object = 视频 id，userInfo["time"] = 秒）。
+    static let dyRequestSeek = Notification.Name("dyRequestSeek")
 }
 
 /// Short-video paging only. Standard leaves SwiftUI's delegate and animation untouched.

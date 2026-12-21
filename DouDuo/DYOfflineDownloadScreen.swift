@@ -152,7 +152,7 @@ struct DYOfflineDownloadScreen: View {
                     let transitionHalfWidth = min(12, boundary, width - boundary)
                     let solidWidth = boundary - transitionHalfWidth
                     ZStack {
-                        Color.blue.mask(alignment: .leading) {
+                        DYV12Palette.accent.mask(alignment: .leading) {
                             HStack(spacing: 0) {
                                 Rectangle().frame(width: solidWidth)
                                 LinearGradient(

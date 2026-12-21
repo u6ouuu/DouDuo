@@ -10,7 +10,7 @@ enum DYDoubleTapOption {
 
 /// 本仓库（iOS 17 适配版）的版本标识：版本号沿用上游 3.1.0 (159) 不动，「关于」里用单独的适配版本区分。
 enum DDAdaptation {
-    static let release = "v12"
+    static let release = "v13"
     static let repo = "u6ouuu/DouDuo"
     static let upstreamRepo = "81199000/DouDuo"
     static var repoURL: URL { URL(string: "https://github.com/\(repo)")! }
@@ -29,6 +29,7 @@ enum DDAdaptation {
     v10 新增 iOS 18 深色图标（顶部 #313131 → 底部 #141414 线性渐变，图案不变，可用于 Homescreen18）；更多菜单版面收紧、倍速档位单行不折行、左上角倍速角标按文字收紧；顶栏 / 文案 / 进度条时间 / 搜索页左右边距统一对齐；作者主页支持下拉或点空白直接关闭，打开作品返回更顺；直播横屏点画面空白即可切换显示 / 隐藏控件，横转竖保持直播间不退出
     v11 视频文案自动展开重做并做成「设置 → 视频文案」开关 + 判断方式（智能避让 / 按点赞位置 / 仅视频下方留白）+ 最长行数上限，全屏视频不挡画面、手动展开保持原生完整高度不裁切；评论输入栏改为相册 / 表情 / 发送靠右的抖音同款布局，保留输入 @ 的好友面板；视频页新增独立「横屏观看」按钮，全屏横屏左上角可「退出横屏」，原整机锁定横屏移入设置并命名「全局横屏」；长按两侧 2 倍速区域收窄，优化上下滑动响应；作者主页简介直接完整展开，我的 / 作者主页显示抖音号；设置页视觉重构，更多 / 分享 / 视频设置菜单统一深色玻璃卡片风格
     v12 全屏沉浸模式重做：底部玻璃控制台、等宽时间与三套进度条样式（胶囊 / 细线 / 分段）、单击画面显示 / 隐藏控制层、自动隐藏与评论 / 倍速 / 弹幕 / 静音快捷控制，全部可在设置 → 全屏与沉浸里调整；修复评论输入栏发送按钮在键盘弹出时被纵向拉伸；全局「信息」文案统一改为「消息」；设置页改为抖音官方深色分组清单（单一风格、粉色开关、52pt 行高、去掉彩色渐变图标）；个人主页去掉入场数字动画、页签改为官方横向下划线样式并修复换行；横屏观看按钮移到点赞上方；他人主页抖音号与 IP 分行展示、点击抖音号复制；长按更多菜单重新整理为轻量毛玻璃分组卡片，优化动画流畅度
+    v13 全屏沉浸控制层整体缩小：退出 / 标题 / 评论 / 倍速 / 弹幕 / 静音 / 更多收进顶部一行小胶囊，底部只留一条可直接按住拖动的胶囊进度条与等宽时间，单击显隐与自动隐藏更稳定，拖动后不会误弹控制层；全屏按钮重做为画面右上角独立小圆钮（简洁 / 极简 / 默认模式右侧按钮列统一为无底官方图标列）；全屏与横屏更多菜单改为固定顶部关闭栏 + 可滚动内容，全屏内嵌右上角窄面板，进出菜单与退出全屏都顺手，全屏进设置先退出视频横屏不再残留全局横屏；长按菜单倍速标签保持单行，整数倍速统一显示为 1.0 / 2.0 / 3.0；个人主页作品网格与资料卡左右对齐，顶部统计数字不再有入场动画；他人主页抖音号可点击复制、IP 独立一行不挤抖音号；返回 / 关注 / 更多与「我的」操作键统一为纯色圆钮或胶囊按钮，贴合右侧点赞按钮风格；账号切换改为紧凑底部面板（头像 / 当前勾选 / 长按移除 / 添加账号 / 退出当前账号）；设置里界面模式只显示文字名称，相关命名改为「按钮底衬」「右侧按钮列靠左」「底部导航栏颜色」「底部导航栏按钮」；评论输入框右侧发送键改为固定槽位缩放淡入，键盘弹出和输入时不再掉帧；清理无用资源与旧进度条样式代码
     """
 }
 
@@ -81,11 +82,6 @@ struct DYSettingsScreen: View {
     @AppStorage(DYCaptionAutoExpand.maxLinesKey) private var captionAutoExpandMaxLines = 0
     @AppStorage(DYFullscreenChrome.tapHideKey) private var fullscreenTapHide = DYFullscreenChrome.defaultTapHide
     @AppStorage(DYFullscreenChrome.autoHideKey) private var fullscreenAutoHide = DYFullscreenChrome.defaultAutoHide
-    @AppStorage(DYFullscreenChrome.progressStyleKey) private var fullscreenProgressStyleRaw = DYFullscreenProgressStyle.capsule.rawValue
-
-    private var fullscreenProgressStyle: DYFullscreenProgressStyle {
-        DYFullscreenProgressStyle(rawValue: fullscreenProgressStyleRaw) ?? .capsule
-    }
 
     var body: some View {
         NavigationStack {
@@ -124,15 +120,15 @@ struct DYSettingsScreen: View {
                     DDSettingRow(icon: "rectangle.3.group.fill", tint: DDSettingTint.gray, title: "界面模式") {
                         Picker("界面模式", selection: $chromeMode) {
                             ForEach(DDChromeMode.availableCases) { m in
-                                Label(m.title, systemImage: m.symbol).tag(m.rawValue)
+                                Text(m.title).tag(m.rawValue)
                             }
                         }
                         .labelsHidden()
                         .accessibilityIdentifier("settings.chrome")
                     }
-                    DDSettingRow(icon: "arrow.left.arrow.right", tint: DDSettingTint.gray, title: "胶囊靠左",
-                                 subtitle: capsuleLeft ? "按钮列和导航胶囊贴在屏幕左缘" : "按钮列和导航胶囊贴在屏幕右缘") {
-                        Toggle("胶囊靠左", isOn: $capsuleLeft).labelsHidden().tint(DDSettingTint.toggle)
+                    DDSettingRow(icon: "arrow.left.arrow.right", tint: DDSettingTint.gray, title: "右侧按钮列靠左",
+                                 subtitle: capsuleLeft ? "右侧互动按钮列和底部导航移到屏幕左侧" : "右侧互动按钮列和底部导航留在屏幕右侧") {
+                        Toggle("右侧按钮列靠左", isOn: $capsuleLeft).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.capsuleLeft")
                     }
                     NavigationLink {
@@ -161,39 +157,39 @@ struct DYSettingsScreen: View {
                 if DDChromeMode.isConceptRail(chromeMode) {
                     Section {
                         if chromeMode == DDChromeMode.conceptRail.rawValue {
-                            DDSettingRow(icon: "capsule.portrait", tint: DDSettingTint.gray, title: "按钮胶囊",
-                                         subtitle: conceptRailGlass ? "上方互动按钮显示玻璃背景" : "上方互动按钮只显示图标") {
-                                Toggle("按钮胶囊", isOn: $conceptRailGlass).labelsHidden().tint(DDSettingTint.toggle)
+                            DDSettingRow(icon: "capsule.portrait", tint: DDSettingTint.gray, title: "按钮底衬",
+                                         subtitle: conceptRailGlass ? "上方互动按钮显示玻璃底衬" : "上方互动按钮只显示图标") {
+                                Toggle("按钮底衬", isOn: $conceptRailGlass).labelsHidden().tint(DDSettingTint.toggle)
                                     .accessibilityIdentifier("settings.conceptRailGlass")
                             }
                         }
                         NavigationLink {
                             DYNavTintScreen()
                         } label: {
-                            DDSettingRow(icon: "paintpalette", tint: DDSettingTint.gray, title: "导航胶囊颜色",
+                            DDSettingRow(icon: "paintpalette", tint: DDSettingTint.gray, title: "底部导航栏颜色",
                                          subtitle: (DYNavTint(rawValue: navTint) ?? .black).title) { EmptyView() }
                         }
                         .accessibilityIdentifier("settings.navTint")
                         NavigationLink {
                             DYConceptNavSlotsScreen()
                         } label: {
-                            DDSettingRow(icon: "square.grid.3x1.below.line.grid.1x2", tint: DDSettingTint.gray, title: "导航胶囊图标",
+                            DDSettingRow(icon: "square.grid.3x1.below.line.grid.1x2", tint: DDSettingTint.gray, title: "底部导航栏按钮",
                                          subtitle: "自定义下方导航按钮") { EmptyView() }
                         }
                         .accessibilityIdentifier("settings.navSlots")
                         if DYDuoMetrics.isDuoHardware, !capsuleLeft {
                                 DDSettingRow(icon: "iphone.gen3", tint: DDSettingTint.gray, title: "外屏菜单对齐时间 / 电池",
-                                             subtitle: "外屏横放时，胶囊与状态栏对齐") {
+                                             subtitle: "外屏横放时，导航栏与状态栏对齐") {
                                     Toggle("外屏菜单对齐时间 / 电池", isOn: $alignOuter).labelsHidden().tint(DDSettingTint.toggle)
                                         .accessibilityIdentifier("settings.duoAlignOuter")
                                 }
                                 DDSettingRow(icon: "ipad.landscape", tint: DDSettingTint.gray, title: "内屏菜单对齐时间 / 电池",
-                                             subtitle: "展开横放时，胶囊与状态栏对齐") {
+                                             subtitle: "展开横放时，导航栏与状态栏对齐") {
                                     Toggle("内屏菜单对齐时间 / 电池", isOn: $alignInner).labelsHidden().tint(DDSettingTint.toggle)
                                         .accessibilityIdentifier("settings.duoAlignInner")
                                 }
                         }
-                    } header: { Text("胶囊") }
+                    } header: { Text("按钮列与导航") }
                 }
 
                 Section {
@@ -272,18 +268,8 @@ struct DYSettingsScreen: View {
                             .disabled(!fullscreenTapHide)
                             .accessibilityIdentifier("settings.fullscreen.autoHide")
                     }
-                    DDSettingRow(icon: "slider.horizontal.3", tint: DDSettingTint.blue, title: "进度条样式",
-                                 subtitle: fullscreenProgressStyle.detail) {
-                        Picker("进度条样式", selection: $fullscreenProgressStyleRaw) {
-                            ForEach(DYFullscreenProgressStyle.allCases) { style in
-                                Text(style.title).tag(style.rawValue)
-                            }
-                        }
-                        .labelsHidden()
-                        .accessibilityIdentifier("settings.fullscreen.progressStyle")
-                    }
                 } header: { Text("全屏与沉浸") } footer: {
-                    Text("全屏控制台包含：退出全屏、更多、评论、倍速、弹幕、静音，以及等宽实时时间与进度条。")
+                    Text("全屏控制层顶部放退出、标题、评论、倍速、弹幕、静音和更多；底部只保留一条可直接拖动的进度条与等宽时间。")
                 }
 
                 Section {

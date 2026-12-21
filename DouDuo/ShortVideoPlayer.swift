@@ -875,6 +875,14 @@ struct PlayerPage: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
             pauseForBackground()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .dyRequestSeek).receive(on: DispatchQueue.main)) { note in
+            guard let vid = note.object as? String, vid == id,
+                  let t = note.userInfo?["time"] as? Double else { return }
+            let upper = duration.isFinite && duration > 0 ? duration : max(0, t)
+            let target = max(0, min(t, upper))
+            DDNowPlaying.note(id, target, owner: playbackID)
+            seekTo(target)
+        }
         .onReceive(NotificationCenter.default.publisher(for: DDAudioSessionGate.lostNotification)) { _ in
             resumeIfStolen()
         }

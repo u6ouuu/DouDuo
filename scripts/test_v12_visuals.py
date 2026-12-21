@@ -37,7 +37,7 @@ class V12Visuals(unittest.TestCase):
         self.assertIn("static let bottomBarHeight: CGFloat = 95", DESIGN)
         self.assertIn("static let homeIndicatorHeight: CGFloat = 34", DESIGN)
         self.assertNotIn("dyV12Stagger", DESIGN)
-        self.assertIn("DYV12BalancedTitle", DESIGN)
+        self.assertNotIn("DYV12BalancedTitle", DESIGN)
         self.assertIn("dyV12Card", DESIGN)
 
     def test_fullscreen_overlay_has_controls_and_progress_styles(self):
@@ -51,11 +51,15 @@ class V12Visuals(unittest.TestCase):
             "douyin.fullscreen.progress",
         ):
             self.assertIn(token, FULLSCREEN)
-        self.assertIn("case capsule", DESIGN)
-        self.assertIn("case line", DESIGN)
-        self.assertIn("case segmented", DESIGN)
+        self.assertNotIn("case line", DESIGN)
+        self.assertNotIn("case segmented", DESIGN)
+        self.assertNotIn("DYFullscreenProgressStyle", DESIGN)
         self.assertIn("monospacedDigit", FULLSCREEN)
         self.assertIn("TimelineView(.periodic", FULLSCREEN)
+        self.assertIn("DragGesture(minimumDistance: 0", FULLSCREEN)
+        self.assertIn("onScrubEnded", FULLSCREEN)
+        self.assertIn("DYFullscreenMoreLayer", FULLSCREEN)
+        self.assertIn("douyin.more.close", (SRC / "DYMoreBubble.swift").read_text())
 
     def test_fullscreen_single_tap_routes_through_player(self):
         self.assertIn("fullscreenLandscape: Bool = false", PLAYER)
@@ -69,11 +73,12 @@ class V12Visuals(unittest.TestCase):
         for key in (
             "settings.fullscreen.tapHide",
             "settings.fullscreen.autoHide",
-            "settings.fullscreen.progressStyle",
         ):
             self.assertIn(key, SETTINGS)
+        self.assertNotIn("settings.fullscreen.progressStyle", SETTINGS)
         self.assertIn("dy_fullscreen_tap_hide_v1", DESIGN)
-        self.assertIn("dy_fullscreen_progress_style_v1", DESIGN)
+        self.assertNotIn("dy_fullscreen_progress_style_v1", DESIGN)
+        self.assertNotIn("dy_fullscreen_progress_style_v1", SETTINGS)
         self.assertNotIn("DYSettingsV12Style", DESIGN)
         self.assertNotIn("DYSettingsV12Style", SETTINGS)
         self.assertNotIn("dy_settings_style_v1", DESIGN)
@@ -109,14 +114,19 @@ class V12Visuals(unittest.TestCase):
         self.assertIn("ScrollView(.horizontal, showsIndicators: false)", EXTRAS)
         self.assertNotIn(".fixedSize(horizontal: false, vertical: true)", EXTRAS[EXTRAS.index("private var content: some View"):EXTRAS.index("private var header: some View")])
 
-    def test_fullscreen_button_sits_above_like(self):
-        for src in (FEED,):
-            i = src.index("private func railSlots(_ fg: Color)")
-            j = src.index("private func rateTitle", i)
-            block = src[i:j]
-            self.assertIn("douyin.video.landscape.enter", block)
-            self.assertLess(block.index("douyin.video.landscape.enter"), block.index("douyin.like"))
-        self.assertNotIn('Image(systemName: "rectangle.landscape.rotate")\n                        .font(.system(size: 15, weight: .semibold))', FEED)
+    def test_fullscreen_button_is_compact_top_right_overlay(self):
+        i = FEED.index("private func railSlots(_ fg: Color)")
+        j = FEED.index("private func rateTitle", i)
+        self.assertNotIn("douyin.video.landscape.enter", FEED[i:j])
+        i2 = FEED.index("private func conceptColumn(_ fg: Color)")
+        j2 = FEED.index("private func railSlots(_ fg: Color)", i2)
+        self.assertNotIn("douyin.video.landscape.enter", FEED[i2:j2])
+        page = FEED[FEED.index("struct DYUpstreamVideoPage"):FEED.index("struct DYClassicVideoPage")]
+        self.assertIn(".overlay(alignment: .topTrailing)", page)
+        self.assertIn("rectangle.landscape.rotate", page)
+        self.assertIn("douyin.video.landscape.enter", page)
+        self.assertIn("width: 34, height: 34", page)
+        self.assertIn("width: 44, height: 44", page)
 
 
 if __name__ == "__main__":

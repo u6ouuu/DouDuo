@@ -239,15 +239,40 @@ struct DYUpstreamMoreSheet: View {
     }
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: DYV12Metrics.elementSpacing) {
-                if !topItems.isEmpty { topCard }
-                if !tileItems.isEmpty { tileGrid }
-                if speedItem != nil || !listItems.isEmpty { listCard }
+        VStack(spacing: 0) {
+            // 固定关闭栏：横屏 / 全屏小面板里也始终可见，不再依赖下滑或点外面才能退出。
+            HStack(spacing: 8) {
+                Text("更多")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                Spacer(minLength: 0)
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.white.opacity(0.10)))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("关闭菜单")
+                .accessibilityIdentifier("douyin.more.close")
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 24)
-            .padding(.bottom, 16)
+            .padding(.leading, 20)
+            .padding(.trailing, 6)
+            .frame(height: 44)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 12) {
+                    if !topItems.isEmpty { topCard }
+                    if !tileItems.isEmpty { tileGrid }
+                    if speedItem != nil || !listItems.isEmpty { listCard }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 18)
+            }
         }
         .background(alignment: .top) {
             ZStack {
@@ -316,26 +341,28 @@ struct DYUpstreamMoreSheet: View {
     private var listCard: some View {
         VStack(spacing: 0) {
             if speedItem != nil {
-                HStack(spacing: 10) {
+                HStack(spacing: 6) {
                     Image(systemName: "speedometer")
-                        .font(.system(size: 18, weight: .regular))
+                        .font(.system(size: 16, weight: .regular))
                         .foregroundStyle(.white.opacity(0.92))
-                        .frame(width: 24)
+                        .frame(width: 18)
                     Text("倍速")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white)
-                    Spacer(minLength: 4)
-                    HStack(spacing: 4) {
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 2)
+                    HStack(spacing: 1.5) {
                         ForEach(speeds, id: \.self) { v in
                             let on = abs(v - rate) < 0.01
                             Button { onRate(v) } label: {
-                                Text(v == 1 ? "1.0" : String(format: "%g", v))
-                                    .font(.system(size: 12, weight: on ? .bold : .medium).monospacedDigit())
+                                Text(speedText(v))
+                                    .font(.system(size: 11, weight: on ? .bold : .medium).monospacedDigit())
                                     .foregroundStyle(on ? accent : Color.white.opacity(0.62))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, 6)
-                                    .frame(minWidth: 28, minHeight: 28)
+                                    .padding(.horizontal, 3.5)
+                                    .frame(minWidth: 24, minHeight: 30)
                                     .background(Capsule().fill(on ? accent.opacity(0.18) : Color.clear))
                                     .contentShape(Rectangle())
                             }
@@ -345,8 +372,8 @@ struct DYUpstreamMoreSheet: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(1)
                 }
-                .padding(.horizontal, 16)
-                .frame(height: 52)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 52)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("douyin.quick.speed")
                 if !listItems.isEmpty { divider }
@@ -375,6 +402,12 @@ struct DYUpstreamMoreSheet: View {
             }
         }
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(cardFill))
+    }
+
+    /// 1 / 2 / 3 这类整数倍速统一显示成 1.0 / 2.0 / 3.0，0.75、1.25 等保留原精度。
+    private func speedText(_ v: Double) -> String {
+        if v == v.rounded() { return String(format: "%.1f", v) }
+        return String(format: "%g", v)
     }
 
     private var divider: some View {

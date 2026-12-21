@@ -57,8 +57,6 @@ enum DYV12Metrics {
 enum DYV12Palette {
     static let accent = Color(red: 1.0, green: 0.20, blue: 0.33)
     static let accentWarm = Color(red: 1.0, green: 0.38, blue: 0.46)
-    static let success = Color(red: 0.22, green: 0.86, blue: 0.55)
-    static let surface = Color(red: 0.12, green: 0.12, blue: 0.14)
 }
 
 /// 多层柔和阴影代替边框：第一层贴边收紧，第二层向外扩散。
@@ -88,49 +86,72 @@ extension View {
     }
 }
 
-/// 标题均衡换行：限制两行、居中并略微收紧字号，避免最后一行只剩一个孤字。
-struct DYV12BalancedTitle: View {
-    let text: String
-    var font: Font = .headline
-    var alignment: TextAlignment = .center
-    var body: some View {
-        Text(text)
-            .font(font)
-            .multilineTextAlignment(alignment)
-            .lineLimit(2)
-            .minimumScaleFactor(0.9)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .leading)
-    }
-}
-
-// MARK: - v12 全屏沉浸模式设置
+// MARK: - 全屏沉浸模式设置
 
 enum DYFullscreenChrome {
     static let tapHideKey = "dy_fullscreen_tap_hide_v1"
     static let autoHideKey = "dy_fullscreen_auto_hide_v1"
-    static let progressStyleKey = "dy_fullscreen_progress_style_v1"
     static let defaultTapHide = true
     static let defaultAutoHide = true
 }
 
-enum DYFullscreenProgressStyle: String, CaseIterable, Identifiable {
-    case capsule
-    case line
-    case segmented
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .capsule: return "胶囊"
-        case .line: return "细线"
-        case .segmented: return "分段"
+// MARK: - 统一纯色工具栏按钮（替代系统蓝色 toolbar 图标）
+
+/// 34pt 纯色圆形按钮 + 44pt 点击热区：返回 / 更多 / 添加账号等工具栏图标统一用它，避免系统默认蓝色。
+struct DYToolbarCircleButton: View {
+    let systemImage: String
+    let label: String
+    var prominent = false
+    let identifier: String
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(prominent ? Color.white : Color.primary)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(prominent ? DYV12Palette.accent
+                                                      : Color.primary.opacity(scheme == .dark ? 0.14 : 0.08)))
+                .overlay(Circle().strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.06), lineWidth: 0.5))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
-    var detail: String {
-        switch self {
-        case .capsule: return "圆润胶囊轨道，拖动感更强"
-        case .line: return "极细线段，画面最干净"
-        case .segmented: return "分段刻度，进度节奏一目了然"
+}
+
+/// 纯色胶囊按钮：关注 / 已关注这类带文字的工具栏操作，强调色实心或中性底，不用系统蓝。
+struct DYToolbarPillButton: View {
+    let title: String
+    let systemImage: String
+    var prominent = true
+    let identifier: String
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(prominent ? Color.white : Color.primary)
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(Capsule().fill(prominent ? DYV12Palette.accent
+                                                  : Color.primary.opacity(scheme == .dark ? 0.14 : 0.08)))
+            .frame(height: 44)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(identifier)
     }
 }
