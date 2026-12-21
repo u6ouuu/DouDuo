@@ -200,3 +200,14 @@ python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications
 1. **自定义顶栏布局**（设置 → 界面 →「顶栏布局」，`DYTopBarLayout`、`DYTopBarLayoutScreen`）：左侧「关注 / 推荐 / 直播 / 信息」与右侧「搜索 / 我的」支持开关显示与拖动排序，存储 key `dy_topbar_layout_v1`，一键恢复默认；左侧全部隐藏时自动保留「推荐」。
 2. **返回键统一移到左上角**：视频页（含主页 / 搜索等点进去的播放页）的返回键不再放在右侧点赞上面，统一为左上角圆形玻璃按钮，避开顶部安全区。
 3. **圆角与图标风格统一**：所有弹窗 / 菜单 / 抽屉统一大圆角 20pt，菜单内卡片统一 16pt；「更多」与新版底部菜单的图标统一细线框风格与字重，沉浸、静音等图标替换为同一套线框图标，视觉更协调。
+
+## 十四、v10 深色图标、对齐统一与直播横屏修复
+
+1. **iOS 18 深色图标**（`DouDuo/Assets.xcassets/AppIcon.appiconset/icon-dark-1024.png`、`Contents.json`）：保持原图案不变，仅将背景替换为顶部 `#313131` → 底部 `#141414` 的竖向线性渐变；1024×1024 不透明 RGB，边缘按原始抗锯齿重建，无白边 / 杂色；asset catalog 增加 `luminosity: dark` 外观，同时输出 `docs/brand/app-icon-dark.png` 与根目录 `DouDuo-icon-dark-1024.png` 供 Homescreen18 等越狱主题使用。
+2. **更多菜单版面收紧**（`DYMoreBubble.swift` → `DYUpstreamMoreSheet`、`DouyinFeedView.swift` sheet detent 620 → 478）：去掉顶部标题栏后只保留系统拖条，卡片区水平边距统一 16pt，底部不再留大片空白；倍速档位字号 12pt、固定单行 `fixedSize` + `layoutPriority`，0.5–3.0 全部单行显示，不再出现「0.\n5」竖排。
+3. **左右参考线统一 16pt**：顶栏左右边距 16（窄屏 14/12），右侧搜索与头像按钮视觉外沿对齐；视频信息块（头像 / 日期 / 文案）左侧补 4pt 与进度条 / 时间对齐；左上角倍速角标 / 倍速胶囊 leading 14 → 16，倍速角标不再复用离线提示的预留宽度、胶囊按实际文字收紧；搜索页顶部搜索栏、分类页签、历史 / 联想列表统一 16pt（原搜索栏 20、页签 20）；返回箭头改主题前景色不再发蓝。
+4. **作者主页与返回**（`DouyinExtras.swift` → `DYAuthorScreen`）：sheet 场景传入 `onClose` 关闭回调并隐藏顶部返回键，支持下滑 / 点空白直接关闭；`DYEdgeBack.swift` 左缘透明返回感应带从顶部下移 130pt，不再压住导航栏 / 视频左上返回键；视频独立播放器返回键可正常点击。
+5. **直播横屏交互与转屏保持**（`DouyinLiveRoom.swift` → `DYLiveRoomPage` / `DYLiveFeed`、`DYLiveLandscape.swift`）：
+   - 横屏画面单击空白处：控件显示时立即隐藏，隐藏时立即显示，单击延迟 0.32 秒执行以避开双击点赞；5 秒无操作自动隐藏保留。
+   - 旋转 / 退出横屏时记录时间窗，忽略转屏瞬间的残余拖动和 `onDisappear` 拆页，不再把「退出横屏」误判成右滑退出直播或停播，转回竖屏仍留在当前直播间。
+6. **关于页与文档**：`DDAdaptation.release` 改为 `v10`，更新记录追加 v10；README 顶部适配更新记录同步；产物文件名以 `-v10` 区分。

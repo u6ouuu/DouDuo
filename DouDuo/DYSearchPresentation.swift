@@ -155,6 +155,8 @@ struct DYSearchBackToolbar: ViewModifier {
         Button("返回", systemImage: "chevron.backward", action: onBack)
             .labelStyle(.iconOnly)
             .foregroundStyle(.primary)
+            .tint(.primary)
+            .buttonStyle(.plain)
             .frame(minWidth: 44, minHeight: 44)
             .accessibilityIdentifier("douyin.search.back")
     }
@@ -460,7 +462,7 @@ struct DYSearchTabBar: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
     }
 }
 

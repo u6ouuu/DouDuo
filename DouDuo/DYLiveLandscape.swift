@@ -19,6 +19,8 @@ final class DYLiveOrientation: ObservableObject {
 
     /// 给按钮用的镜像状态。系统的旋转回调不会回头通知 SwiftUI，所以这里自己记。
     @Published private(set) var landscape = false
+    /// 最近一次主动转屏的时间：用来区分「转屏导致的视图重建」和「用户真的离开直播」
+    private(set) var lastChangeAt = Date.distantPast
 
     /// 进横屏并锁住
     func enter() { apply(.landscape) }
@@ -37,6 +39,7 @@ final class DYLiveOrientation: ObservableObject {
 
     private func apply(_ mask: UIInterfaceOrientationMask?) {
         Self.lock = mask
+        lastChangeAt = Date()
         landscape = (mask == UIInterfaceOrientationMask.landscape)
         guard let scene = Self.keyScene else { return }
         // 交还系统时先看「更多」里的方向锁，没锁再按机型给默认集合：iPad 保留倒置竖屏，和 Info.plist 一致

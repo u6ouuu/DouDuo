@@ -2901,7 +2901,8 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
         }
         .sheet(item: $authorTarget) { a in
             NavigationStack {
-                DYAuthorScreen(bridge: bridge, author: a, onWeb: { u in web = DYWebTarget(url: u) })
+                DYAuthorScreen(bridge: bridge, author: a, onWeb: { u in web = DYWebTarget(url: u) },
+                               onClose: { authorTarget = nil })
             }
                 .presentationDetents([.medium, .large])
                 .presentationCornerRadius(20)
@@ -2916,9 +2917,9 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     /// 不再是 6 个入口等宽居中一排（搜索夹在文字和头像中间像第 5 个字）。
     private var topBar: some View {
         ViewThatFits(in: .horizontal) {
-            topBarRow(spacing: 20, side: 14)
-            topBarRow(spacing: 16, side: 12)
-            topBarRow(spacing: 12, side: 10)
+            topBarRow(spacing: 20, side: 16)
+            topBarRow(spacing: 16, side: 14)
+            topBarRow(spacing: 12, side: 12)
         }
         .themeShadow(.mediaLabel)
         .frame(maxWidth: .infinity)
@@ -2959,7 +2960,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                             Image(systemName: "magnifyingglass")
                                 .font(.system(size: 21, weight: .semibold))
                                 .foregroundStyle(fg.opacity(0.95))
-                                .frame(width: 34, height: 44)
+                                .frame(width: 28, height: 44)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -2977,7 +2978,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                             .frame(width: 28, height: 28)
                             .clipShape(Circle())
                             .overlay(Circle().stroke(fg.opacity(0.55), lineWidth: 1))
-                            .frame(width: 34, height: 44)
+                            .frame(width: 28, height: 44)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -5205,6 +5206,7 @@ struct DYUpstreamVideoPage: View {
                             .padding(.bottom, actionsLift)
                     }
                     info(fg).opacity(chromeHidden ? 0 : 1).allowsHitTesting(!chromeHidden)
+                        .padding(.leading, 4)
                     Spacer(minLength: 0)
                     if !capsuleOnLeft {
                         actions(fg)
@@ -5250,7 +5252,7 @@ struct DYUpstreamVideoPage: View {
                 playbackRate = v
                 DYActionHUD.show(v == 1 ? "正常速度" : String(format: "%g 倍速", v), icon: "speedometer")
             }, onClose: { showMoreSheet = false })
-            .presentationDetents([.height(620)])
+            .presentationDetents([.height(478)])
             .presentationCornerRadius(20)
             .presentationDragIndicator(.visible)
             .presentationBackground(.clear)

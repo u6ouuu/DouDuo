@@ -25,7 +25,9 @@ struct DYPlaybackBadge: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            if !showsLockInstructions {
+            // 只有离线视频提示需要预留固定宽度，避免联网/离线切换时胶囊跳宽；
+            // 倍速角标（如 3×）按文字实际宽度收紧，不再在右侧留一大块空白。
+            if case .offline = title, !showsLockInstructions {
                 VStack(alignment: .leading, spacing: 2) {
                     Self.offlineTitle.font(.caption.weight(.bold))
                     Text("下滑锁定倍速").font(.system(size: 9))

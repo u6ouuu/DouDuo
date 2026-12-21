@@ -1848,6 +1848,9 @@ struct DYLiveFeed: View {
         // 直播页嵌在分页容器里，statusBarHidden 挂这里传不到窗口，改由根视图按 DDStatusBarPolicy 藏
         .onChange(of: active && model.entered, initial: true) { _, hide in DDStatusBarPolicy.shared.liveRoom = hide }
         .onDisappear { DDStatusBarPolicy.shared.liveRoom = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            rotationAt = Date()
+        }
         .onLiveHingeChange { status in
             hingeStatus = status
             if status == .closed || status == .partiallyOpen { manualSplit = false }
@@ -1969,7 +1972,12 @@ struct DYLiveFeed: View {
             model.invalidateFollowLive()
             Task { await model.loadFollowLive(bridge) }
         }
-        .onDisappear { dismissPreviewOverlays(); scrollEndTask?.cancel(); cancelFollowPick(); model.deactivate(); chat.close()
+        .onDisappear {
+            dismissPreviewOverlays(); scrollEndTask?.cancel(); cancelFollowPick()
+            // 转屏（横→竖）时 SwiftUI 可能把整页瞬时拆一次再装回来：不能顺手停播、交还方向，
+            // 否则会把用户甩出直播间。真离开直播频道仍然走下面的清理。
+            if model.entered, recentlyRotated { return }
+            model.deactivate(); chat.close()
             // 离开直播频道必须把方向还给系统：横屏是直播间自己的状态，别带回推荐页
             DYLiveOrientation.shared.followSystem()
         }
@@ -2002,7 +2010,7 @@ struct DYLiveFeed: View {
                 DYAuthorScreen(bridge: bridge, author: author, onWeb: { url in
                     liveAuthor = nil
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onWeb(url) }
-                })
+                }, onClose: { liveAuthor = nil })
             }
             // 主页里可能点开作品播放：先把直播停住，关掉主页再接上
             .onAppear { DDPlayback.shared.pauseAll(reason: .cover) }
@@ -2497,6 +2505,8 @@ struct DYLiveFeed: View {
                 }
                 // 进房后横滑（官方同款）：右滑一次把界面上的信息全划走（清屏），清屏后再右滑一次退出直播间；左滑恢复。
                 // 刻意复用分页这一个手势，不再叠第二层 simultaneousGesture，避免影响上滑换台。
+                // 转屏瞬间系统重排页面可能带着残余位移，别把它当成横滑退出直播。
+                if recentlyRotated { scrollEndTask?.cancel(); userScrolling = false; gestureStartID = nil; return }
                 if model.entered, DYLiveRoomSwipe.isHorizontal(width: value.translation.width, height: value.translation.height) {
                     switch DYLiveRoomSwipe.action(width: value.translation.width, clean: model.clean) {
                     case .clean: withAnimation(.easeInOut(duration: 0.2)) { model.clean = true }
@@ -2724,6 +2734,11 @@ private struct DYLiveRoomPage: View {
     @State private var chromeHidden = false
     /// 每次交互自增，用来重启空闲计时（旧 Task 由 .task(id:) 自动取消）。
     @State private var chromeIdleToken = 0
+    /// 最近一次系统转屏时间：转屏瞬间的拖动/消失不能当成「右滑退出直播」
+    @State private var rotationAt = Date.distantPast
+    /// 单击隐藏控件延迟一拍执行，避免和双击点赞抢事件
+    @State private var pendingTapHide: DispatchWorkItem?
+    @State private var lastDoubleTapAt = Date.distantPast
     /// 双击点赞时屏幕上冒的爱心（每次点击一个，带触点位置）
     @State private var likeHearts: [DYLiveLikeHeart] = []
     @State private var likeToast: String?
@@ -2761,6 +2776,27 @@ private struct DYLiveRoomPage: View {
             withAnimation(.easeInOut(duration: 0.18)) { chromeHidden = false }
         }
         chromeIdleToken &+= 1
+    }
+
+    /// 横屏画面单击：隐藏时点一下显示；显示时点空白处直接隐藏（和抖音同款，不必等 5 秒自动隐藏）。
+    private func surfaceSingleTap(isLandscape: Bool) {
+        if chromeHidden { wakeChrome(); return }
+        guard isCurrent, model.entered, isLandscape, !model.clean, keyboardOverlap <= 0 else {
+            wakeChrome(); return
+        }
+        pendingTapHide?.cancel()
+        let work = DispatchWorkItem {
+            guard isCurrent, model.entered, !chromeHidden else { return }
+            if Date().timeIntervalSince(lastDoubleTapAt) < 0.45 { wakeChrome(); return }
+            withAnimation(.easeInOut(duration: 0.2)) { chromeHidden = true }
+            chromeIdleToken &+= 1
+        }
+        pendingTapHide = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: work)
+    }
+
+    private var recentlyRotated: Bool {
+        Date().timeIntervalSince(max(rotationAt, orientation.lastChangeAt)) < 1.2
     }
 
     var body: some View {
@@ -2813,11 +2849,15 @@ private struct DYLiveRoomPage: View {
                     GeometryReader { g in
                         Color.clear.contentShape(Rectangle())
                             .onTapGesture(count: 2, coordinateSpace: .local) { point in
+                                pendingTapHide?.cancel()
+                                lastDoubleTapAt = Date()
                                 wakeChrome()
                                 likeTapped(at: point, in: g.size)
                             }
-                            // 单击只负责把隐藏的控件叫回来，不拦截双击点赞。
-                            .simultaneousGesture(TapGesture(count: 1).onEnded { _ in wakeChrome() })
+                            // 横屏单击：隐藏时叫回控件，显示时收起控件；不拦双击点赞。
+                            .simultaneousGesture(TapGesture(count: 1).onEnded { _ in
+                                surfaceSingleTap(isLandscape: isLandscape)
+                            })
                     }
                     .accessibilityIdentifier("live.room.doubleTapLike")
                 }
@@ -2948,7 +2988,7 @@ private struct DYLiveRoomPage: View {
                                 Spacer(minLength: 12)
                                 HStack(spacing: 4) {
                                     fillButton
-                                    closeX(action: model.leaveRoom, id: "live.room.close")
+                                    closeX(action: leaveRoomSafely, id: "live.room.close")
                                 }
                                 .modifier(DYRailReservedNudge())
                             }
@@ -3013,7 +3053,7 @@ private struct DYLiveRoomPage: View {
                 // 横屏空闲时整层隐去（含输入框），不吃点击，让底下的画面接住「点一下恢复」。
                 .opacity(chromeDimmed ? 0 : 1)
                 .allowsHitTesting(!chromeDimmed)
-                .simultaneousGesture(TapGesture().onEnded { _ in wakeChrome() })
+                .simultaneousGesture(TapGesture().onEnded { _ in chromeIdleToken &+= 1 })
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .foregroundStyle(foreground)
@@ -3130,7 +3170,7 @@ private struct DYLiveRoomPage: View {
             if showsClose {
                 HStack(spacing: 0) {
                     fillButton
-                    closeX(action: model.leaveRoom, id: "live.room.close")
+                    closeX(action: leaveRoomSafely, id: "live.room.close")
                 }
             }
         }
@@ -3226,6 +3266,12 @@ private struct DYLiveRoomPage: View {
     /// 横屏观看 / 退出横屏：真旋转窗口并锁方向，实现见 DYLiveLandscape.swift
     private var landscapeButton: some View {
         DYLiveLandscapeButton(tint: theme.media.onMedia.color(for: scheme))
+    }
+
+    /// 刚转屏的 0.8 秒内忽略关闭直播间：转屏时按钮位置会瞬间重排，避免误触把直播间关掉回推荐页。
+    private func leaveRoomSafely() {
+        guard Date().timeIntervalSince(orientation.lastChangeAt) > 0.8 else { return }
+        model.leaveRoom()
     }
 
     /// 铺满 / 还原（预览和进房都一直显示）：画面和屏幕同方向时裁剪铺满（横对横、竖对竖）；方向不同点了画面不变

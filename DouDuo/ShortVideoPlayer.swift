@@ -774,7 +774,7 @@ struct PlayerPage: View {
                 }
             }
             // Duo 上 66pt 正好在顶栏下面；其他手机的顶栏让到了安全区下沿，角标跟着往下让
-            .padding(.leading, 14)
+            .padding(.leading, 16)
             .padding(.top, DYDuoMetrics.isDuoHardware ? 66 * ui : DYDuoMetrics.windowSafeTop + 56)
             .animation(commentReduceMotion ? nil : .easeOut(duration: 0.18), value: offlineBadgeVisible)
         }

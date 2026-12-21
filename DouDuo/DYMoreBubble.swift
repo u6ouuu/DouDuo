@@ -227,35 +227,16 @@ struct DYUpstreamMoreSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("更多").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                Spacer()
-                Button { onClose() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color.white.opacity(0.12)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("关闭")
-                .accessibilityIdentifier("douyin.more.close")
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 10) {
+                if !topItems.isEmpty { topCard }
+                if !tileItems.isEmpty { tileGrid }
+                if speedItem != nil || !listItems.isEmpty { listCard }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
-
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 10) {
-                    if !topItems.isEmpty { topCard }
-                    if !tileItems.isEmpty { tileGrid }
-                    if speedItem != nil || !listItems.isEmpty { listCard }
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 18)
-            }
+            .padding(.horizontal, 16)
+            // 顶部给系统拖动指示条留位，去掉「更多」标题和关闭钮后不再留多余空带
+            .padding(.top, 26)
+            .padding(.bottom, 12)
         }
         .background(DYSheetBlurBackground().ignoresSafeArea())
         .environment(\.colorScheme, .dark)
@@ -327,15 +308,19 @@ struct DYUpstreamMoreSheet: View {
                         ForEach(speeds, id: \.self) { v in
                             Button { onRate(v) } label: {
                                 Text(v == 1 ? "1.0" : String(format: "%g", v))
-                                    .font(.system(size: 13, weight: abs(v - rate) < 0.01 ? .bold : .medium).monospacedDigit())
+                                    .font(.system(size: 12, weight: abs(v - rate) < 0.01 ? .bold : .medium).monospacedDigit())
                                     .foregroundStyle(abs(v - rate) < 0.01 ? accent : Color.white.opacity(0.55))
-                                    .padding(.horizontal, 5)
-                                    .frame(minWidth: 28, minHeight: 34)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 3)
+                                    .frame(minWidth: 22, minHeight: 34)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
                 }
                 .padding(.horizontal, 14)
                 .frame(height: 54)

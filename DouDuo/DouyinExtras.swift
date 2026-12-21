@@ -1659,7 +1659,7 @@ struct DYListPlayer: View {
                 DYAuthorScreen(bridge: bridge, author: a, onWeb: { url in
                     authorSheet = nil
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { web = DYWebTarget(url: url) }
-                })
+                }, onClose: { authorSheet = nil })
             }
             .onAppear { if !offlineLibrary { DDPlayback.shared.pauseAll(reason: .cover) } }
         }
@@ -2212,7 +2212,7 @@ struct DYSearchScreen: View {
                     .accessibilityIdentifier("douyin.search.submit")
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.top, 18).padding(.bottom, 12)
 
             if state.model != nil {
@@ -2688,7 +2688,7 @@ struct DYMineScreen: View {
                     Text("我的").font(.title2.weight(.semibold))
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .frame(height: theme.messages.headerHeight)
                 .accessibilityIdentifier("douyin.mine.title")
             }
@@ -3312,11 +3312,14 @@ struct DYAuthorScreen: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button("返回", systemImage: "chevron.backward", action: close)
-                    .accessibilityIdentifier("douyin.author.back")
+            // 能点空白处 / 下滑关掉的 sheet 不再叠返回键（v9 的系统返回键在 sheet 里会被左缘返回条挡住）
+            if onClose == nil {
+                ToolbarItem(placement: .navigation) {
+                    Button("返回", systemImage: "chevron.backward", action: close)
+                        .accessibilityIdentifier("douyin.author.back")
+                }
+                .dyVerticalPreferred()
             }
-            .dyVerticalPreferred()
             ToolbarItem(placement: .primaryAction) { followButton }
                 .dyVerticalPreferred()
             // 右上角「···」：复制简介 / 保存头像始终可用；拉黑只对别人的主页给

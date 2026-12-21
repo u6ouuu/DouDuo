@@ -1094,7 +1094,7 @@ struct DYMessagesScreen: View {
         }
         .sheet(item: $chatAuthor) { author in
             NavigationStack {
-                DYAuthorScreen(bridge: bridge, author: author, onWeb: onWeb)
+                DYAuthorScreen(bridge: bridge, author: author, onWeb: onWeb, onClose: { chatAuthor = nil })
             }
         }
         .task {
@@ -2776,7 +2776,7 @@ struct DYNoticeListScreen: View {
         }
         .sheet(item: $author) { a in
             NavigationStack {
-                DYAuthorScreen(bridge: bridge, author: a, onWeb: onWeb)
+                DYAuthorScreen(bridge: bridge, author: a, onWeb: onWeb, onClose: { author = nil })
             }
             .presentationDetents([.medium, .large])
             .presentationCornerRadius(20)

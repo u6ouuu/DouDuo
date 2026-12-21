@@ -21,6 +21,8 @@ struct DYEdgeBackStrip: ViewModifier {
                 Color.clear
                     .frame(width: Self.stripWidth)
                     .frame(maxHeight: .infinity)
+                    // 顶部 130pt 让给导航栏 / 视频左上返回键：透明感应带会吃掉点按，不能盖在按钮上
+                    .padding(.top, 130)
                     .contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 8, coordinateSpace: .global)

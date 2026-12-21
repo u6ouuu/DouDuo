@@ -41,7 +41,7 @@ struct DYRelatedSearchScreen: View {
                     DYAuthorScreen(bridge: bridge, author: a, onWeb: { url in
                         author = nil
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { web = DYWebTarget(url: url) }
-                    })
+                    }, onClose: { author = nil })
                 }
             }
             .fullScreenCover(item: $web) { t in DouyinWebScreen(start: t.url) }
