@@ -5413,6 +5413,7 @@ struct DYUpstreamVideoPage: View {
             fullscreenScrubClearTask = nil
             sleepTimerTask?.cancel()
             sleepTimerTask = nil
+            if sleepTimerMinutes != nil { sleepTimerMinutes = nil }
             if isCurrent { DYFullscreenMenuState.shared.blocksPaging = false }
         }
         .onAppear {
