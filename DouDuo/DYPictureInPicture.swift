@@ -66,7 +66,7 @@ final class DYPictureInPicture: NSObject, ObservableObject, @MainActor AVPicture
     /// 手动开启画中画（全屏更多菜单）：复用已有 PiP 控制器，不依赖「自动画中画」开关。
     func startManual(onUnavailable: @escaping () -> Void) {
         fallbackTask?.cancel()
-        onUnavailable = onUnavailable
+        self.onUnavailable = onUnavailable
         guard supported else { onUnavailable(); return }
         guard let layer, layer.isReadyForDisplay || layer.player != nil else { onUnavailable(); return }
         if controller == nil {

@@ -5141,6 +5141,51 @@ struct DYUpstreamVideoPage: View {
 
     var body: some View {
         let fg = theme.media.onMedia.color(for: scheme)
+        pageContent(fg)
+            .overlay { conceptOverlay(fg) }
+            .overlay { fullscreenOverlay }
+            .overlay(alignment: .topLeading) { backOverlay(fg) }
+            .overlay(alignment: .bottom) { danmakuOverlay }
+            .sensoryFeedback(.impact(weight: .light), trigger: liked) { old, new in !old && new }
+            .preference(key: DYFeedInputActivePreference.self, value: isCurrent && dm.showInput)
+            .preference(key: DYFeedComposerPreference.self, value: composerEntry)
+            .preference(key: DYFeedRailPreference.self, value: railEntry(fg))
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
+            .sheet(isPresented: Binding(get: { showMoreSheet && !videoLandscape.active },
+                                        set: { if !$0 { showMoreSheet = false } })) {
+                moreSheetContent
+            }
+            .modifier(DYForwardBubblePresentation(item: item, isPresented: $showForwardBubble, anchor: shareAnchor,
+                                                  fromOfflineLibrary: usesOfflineFile,
+                                                  onlineActionsAllowed: offlinePlayback?.onlineActionsAllowed != false))
+            .preference(key: DYTouchpadActionsKey.self, value: isCurrent && onBack == nil ? DYTouchpadActions(id: item.id, view: AnyView(actions(fg))) : nil)
+            .animation(.snappy, value: heart)
+            .onChange(of: isCurrent) { _, c in
+                handleCurrentChange(c)
+            }
+            .onChange(of: videoLandscape.active) { _, active in
+                handleLandscapeChange(active)
+            }
+            .onChange(of: fullscreenAutoHide) { _, _ in
+                if videoLandscape.active, fullscreenChromeVisible { scheduleFullscreenChromeAutoHide() }
+            }
+            .onChange(of: fullscreenTapHide) { _, on in
+                handleTapHideChange(on)
+            }
+            .onChange(of: showMoreSheet) { _, shown in
+                handleMoreSheetChange(shown)
+            }
+            .onDisappear {
+                handleDisappear()
+            }
+            .onAppear {
+                handleAppear()
+            }
+            // 弹幕：轮到这条时才拉（一次拉整条视频的）——共用 DYDanmakuModel
+            .task(id: isCurrent) { await dm.load(item, isCurrent: isCurrent, bridge: bridge) }
+    }
+
+    private func pageContent(_ fg: Color) -> some View {
         ZStack(alignment: .bottomLeading) {
             if item.images.isEmpty,
                let source = usesOfflineFile ? offlinePlayback?.localURL() : item.play.flatMap(URL.init(string:)) {
@@ -5221,7 +5266,7 @@ struct DYUpstreamVideoPage: View {
                     .padding(.bottom, chromeMode.bottomActions ? DYTikTokBar.bottom(insets.bottom)
                                                                : max(insets.bottom, 18) + (item.images.isEmpty ? 8 : 24))
                 }
-                // 长按加速时淡出按钮和信息，画面干净；不禁用点击区，手指按在按钮上也能继续加速。
+                // 长按加速时淡出按钮和信息，画面干净；不禁用了点击区，手指按在按钮上也能继续加速。
                 .opacity(boost.boosting ? 0 : 1)
                 .animation(.easeOut(duration: 0.15), value: boost.boosting)
             } else {
@@ -5253,175 +5298,174 @@ struct DYUpstreamVideoPage: View {
                 .animation(.easeOut(duration: 0.15), value: boost.boosting)
             }
         }
-        .overlay {
-            if conceptStandalone, !commentsOpen, !videoLandscape.active { conceptStandaloneRail(fg) }
-        }
-        .overlay {
-            if videoLandscape.active, isCurrent {
-                ZStack {
-                    DYFullscreenChromeOverlay(
-                        title: item.author.name.isEmpty ? "全屏播放" : item.author.name,
-                        duration: item.duration,
-                        visible: fullscreenChromeVisible,
-                        insets: insets,
-                        elapsed: { DDNowPlaying.id == item.id ? DDNowPlaying.time : 0 },
-                        commentCount: item.stats.comment,
-                        isMuted: muted,
-                        rate: playbackRate,
-                        danmakuOn: danmakuOn,
-                        scrub: fullscreenScrub,
-                        onExit: {
-                            fullscreenChromeHideTask?.cancel()
-                            fullscreenChromeHideTask = nil
-                            fullscreenScrubClearTask?.cancel()
-                            fullscreenScrubClearTask = nil
-                            fullscreenScrub.time = nil
-                            videoLandscape.exit()
-                        },
-                        onMore: {
-                            showMoreSheet = true
-                            revealFullscreenChrome()
-                        },
-                        onComments: { onComments() },
-                        onRate: { v in
-                            applyRate(v)
-                            revealFullscreenChrome()
-                        },
-                        onInteract: { revealFullscreenChrome() },
-                        onToggleMute: {
-                            muted.toggle()
-                            revealFullscreenChrome()
-                        },
-                        onToggleDanmaku: {
-                            danmakuOn.toggle()
-                            revealFullscreenChrome()
-                        },
-                        onScrubBegan: {
-                            fullscreenChromeHideTask?.cancel()
-                            fullscreenChromeHideTask = nil
-                            fullscreenScrubClearTask?.cancel()
-                            fullscreenScrubClearTask = nil
-                            if !fullscreenChromeVisible {
-                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
-                            }
-                        },
-                        onScrubEnded: { time in
-                            fullscreenScrub.time = time
-                            NotificationCenter.default.post(name: .dyRequestSeek, object: item.id,
-                                                            userInfo: ["time": time])
-                            fullscreenScrubClearTask?.cancel()
-                            fullscreenScrubClearTask = Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 900_000_000)
-                                guard !Task.isCancelled else { return }
-                                if fullscreenScrub.time == time { fullscreenScrub.time = nil }
-                            }
-                            revealFullscreenChrome()
-                        })
-                    if showMoreSheet {
-                        DYFullscreenMoreLayer(items: fullscreenMoreItems, insets: insets,
-                                              onRate: { applyRate($0) },
-                                              onClose: { showMoreSheet = false })
-                    }
+    }
+
+    @ViewBuilder
+    private func conceptOverlay(_ fg: Color) -> some View {
+        if conceptStandalone, !commentsOpen, !videoLandscape.active { conceptStandaloneRail(fg) }
+    }
+
+    @ViewBuilder
+    private var fullscreenOverlay: some View {
+        if videoLandscape.active, isCurrent {
+            ZStack {
+                DYFullscreenChromeOverlay(
+                    title: item.author.name.isEmpty ? "全屏播放" : item.author.name,
+                    duration: item.duration,
+                    visible: fullscreenChromeVisible,
+                    insets: insets,
+                    elapsed: { DDNowPlaying.id == item.id ? DDNowPlaying.time : 0 },
+                    commentCount: item.stats.comment,
+                    isMuted: muted,
+                    rate: playbackRate,
+                    danmakuOn: danmakuOn,
+                    scrub: fullscreenScrub,
+                    onExit: {
+                        fullscreenChromeHideTask?.cancel()
+                        fullscreenChromeHideTask = nil
+                        fullscreenScrubClearTask?.cancel()
+                        fullscreenScrubClearTask = nil
+                        fullscreenScrub.time = nil
+                        videoLandscape.exit()
+                    },
+                    onMore: {
+                        showMoreSheet = true
+                        revealFullscreenChrome()
+                    },
+                    onComments: { onComments() },
+                    onRate: { v in
+                        applyRate(v)
+                        revealFullscreenChrome()
+                    },
+                    onInteract: { revealFullscreenChrome() },
+                    onToggleMute: {
+                        muted.toggle()
+                        revealFullscreenChrome()
+                    },
+                    onToggleDanmaku: {
+                        danmakuOn.toggle()
+                        revealFullscreenChrome()
+                    },
+                    onScrubBegan: {
+                        fullscreenChromeHideTask?.cancel()
+                        fullscreenChromeHideTask = nil
+                        fullscreenScrubClearTask?.cancel()
+                        fullscreenScrubClearTask = nil
+                        if !fullscreenChromeVisible {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
+                        }
+                    },
+                    onScrubEnded: { time in
+                        fullscreenScrub.time = time
+                        NotificationCenter.default.post(name: .dyRequestSeek, object: item.id,
+                                                        userInfo: ["time": time])
+                        fullscreenScrubClearTask?.cancel()
+                        fullscreenScrubClearTask = Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 900_000_000)
+                            guard !Task.isCancelled else { return }
+                            if fullscreenScrub.time == time { fullscreenScrub.time = nil }
+                        }
+                        revealFullscreenChrome()
+                    })
+                if showMoreSheet {
+                    DYFullscreenMoreLayer(items: fullscreenMoreItems, insets: insets,
+                                          onRate: { applyRate($0) },
+                                          onClose: { showMoreSheet = false })
                 }
             }
         }
-        .overlay(alignment: .topLeading) {
-            if let onBack, !videoLandscape.active, !commentsOpen, !immersed {
-                backButton(fg, onBack)
-                    .themeShadow(.mediaLabel)
-                    .padding(.leading, 12)
-                    .padding(.top, max(insets.top, 12) + 4)
-            }
+    }
+
+    @ViewBuilder
+    private func backOverlay(_ fg: Color) -> some View {
+        if let onBack, !videoLandscape.active, !commentsOpen, !immersed {
+            backButton(fg, onBack)
+                .themeShadow(.mediaLabel)
+                .padding(.leading, 12)
+                .padding(.top, max(insets.top, 12) + 4)
         }
-        .overlay(alignment: .bottom) {
-            if dm.showInput, !videoLandscape.active, rootRailTab == nil || onBack != nil {
-                DYDanmakuBar(model: dm, focused: $danmakuFocused, onSend: sendDanmaku).padding(.bottom, max(insets.bottom, 12) + 6)
-            }
+    }
+
+    @ViewBuilder
+    private var danmakuOverlay: some View {
+        if dm.showInput, !videoLandscape.active, rootRailTab == nil || onBack != nil {
+            DYDanmakuBar(model: dm, focused: $danmakuFocused, onSend: sendDanmaku).padding(.bottom, max(insets.bottom, 12) + 6)
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: liked) { old, new in !old && new }
-        .preference(key: DYFeedInputActivePreference.self, value: isCurrent && dm.showInput)
-        .preference(key: DYFeedComposerPreference.self, value: composerEntry)
-        .preference(key: DYFeedRailPreference.self, value: railEntry(fg))
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
-        .sheet(isPresented: Binding(get: { showMoreSheet && !videoLandscape.active },
-                                    set: { if !$0 { showMoreSheet = false } })) {
-            DYUpstreamMoreSheet(items: moreItems, onRate: { applyRate($0) },
-                                onClose: { showMoreSheet = false })
-                .presentationDetents([.height(moreSheetHeight)])
-                .presentationCornerRadius(24)
-                .presentationDragIndicator(.visible)
-                .presentationBackground(.clear)
-        }
-        .modifier(DYForwardBubblePresentation(item: item, isPresented: $showForwardBubble, anchor: shareAnchor,
-                                              fromOfflineLibrary: usesOfflineFile,
-                                              onlineActionsAllowed: offlinePlayback?.onlineActionsAllowed != false))
-        .preference(key: DYTouchpadActionsKey.self, value: isCurrent && onBack == nil ? DYTouchpadActions(id: item.id, view: AnyView(actions(fg))) : nil)
-        .animation(.snappy, value: heart)
-        .onChange(of: isCurrent) { _, c in
-            if !c {
-                dm.showInput = false; showForwardBubble = false
-                fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
-                fullscreenScrubClearTask?.cancel(); fullscreenScrubClearTask = nil
-                fullscreenScrub.time = nil
-                fullscreenChromeVisible = true
-                showMoreSheet = false
-                DYFullscreenMenuState.shared.blocksPaging = false
-                if videoLandscape.active { videoLandscape.reset() }
-            }
-            if c, onBack == nil { DYBoostRouter.shared.adopt(boost) }
-        }
-        .onChange(of: videoLandscape.active) { _, active in
+    }
+
+    private var moreSheetContent: some View {
+        DYUpstreamMoreSheet(items: moreItems, onRate: { applyRate($0) },
+                            onClose: { showMoreSheet = false })
+            .presentationDetents([.height(moreSheetHeight)])
+            .presentationCornerRadius(24)
+            .presentationDragIndicator(.visible)
+            .presentationBackground(.clear)
+    }
+
+    private func handleCurrentChange(_ c: Bool) {
+        if !c {
+            dm.showInput = false; showForwardBubble = false
             fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
             fullscreenScrubClearTask?.cancel(); fullscreenScrubClearTask = nil
             fullscreenScrub.time = nil
+            fullscreenChromeVisible = true
+            showMoreSheet = false
+            DYFullscreenMenuState.shared.blocksPaging = false
+            if videoLandscape.active { videoLandscape.reset() }
+        }
+        if c, onBack == nil { DYBoostRouter.shared.adopt(boost) }
+    }
+
+    private func handleLandscapeChange(_ active: Bool) {
+        fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
+        fullscreenScrubClearTask?.cancel(); fullscreenScrubClearTask = nil
+        fullscreenScrub.time = nil
+        withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
+        DYFullscreenMenuState.shared.blocksPaging = active && showMoreSheet
+        if active {
+            scheduleFullscreenChromeAutoHide()
+        } else {
+            showMoreSheet = false
+            DYFullscreenMenuState.shared.blocksPaging = false
+        }
+    }
+
+    private func handleTapHideChange(_ on: Bool) {
+        if !on {
+            fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
             withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
-            DYFullscreenMenuState.shared.blocksPaging = active && showMoreSheet
-            if active {
-                scheduleFullscreenChromeAutoHide()
-            } else {
-                showMoreSheet = false
-                DYFullscreenMenuState.shared.blocksPaging = false
+        } else if videoLandscape.active {
+            scheduleFullscreenChromeAutoHide()
+        }
+    }
+
+    private func handleMoreSheetChange(_ shown: Bool) {
+        DYFullscreenMenuState.shared.blocksPaging = shown && videoLandscape.active
+        guard videoLandscape.active else { return }
+        if shown {
+            fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
+            if !fullscreenChromeVisible {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
             }
+        } else {
+            revealFullscreenChrome()
         }
-        .onChange(of: fullscreenAutoHide) { _, _ in
-            if videoLandscape.active, fullscreenChromeVisible { scheduleFullscreenChromeAutoHide() }
-        }
-        .onChange(of: fullscreenTapHide) { _, on in
-            if !on {
-                fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
-                withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
-            } else if videoLandscape.active {
-                scheduleFullscreenChromeAutoHide()
-            }
-        }
-        .onChange(of: showMoreSheet) { _, shown in
-            DYFullscreenMenuState.shared.blocksPaging = shown && videoLandscape.active
-            guard videoLandscape.active else { return }
-            if shown {
-                fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
-                if !fullscreenChromeVisible {
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
-                }
-            } else {
-                revealFullscreenChrome()
-            }
-        }
-        .onDisappear {
-            fullscreenChromeHideTask?.cancel()
-            fullscreenChromeHideTask = nil
-            fullscreenScrubClearTask?.cancel()
-            fullscreenScrubClearTask = nil
-            sleepTimerTask?.cancel()
-            sleepTimerTask = nil
-            if sleepTimerMinutes != nil { sleepTimerMinutes = nil }
-            if isCurrent { DYFullscreenMenuState.shared.blocksPaging = false }
-        }
-        .onAppear {
-            if isCurrent, onBack == nil { DYBoostRouter.shared.adopt(boost) }
-            if videoLandscape.active { scheduleFullscreenChromeAutoHide() }
-        }
-        // 弹幕：轮到这条时才拉（一次拉整条视频的）——共用 DYDanmakuModel
-        .task(id: isCurrent) { await dm.load(item, isCurrent: isCurrent, bridge: bridge) }
+    }
+
+    private func handleDisappear() {
+        fullscreenChromeHideTask?.cancel()
+        fullscreenChromeHideTask = nil
+        fullscreenScrubClearTask?.cancel()
+        fullscreenScrubClearTask = nil
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+        if sleepTimerMinutes != nil { sleepTimerMinutes = nil }
+        if isCurrent { DYFullscreenMenuState.shared.blocksPaging = false }
+    }
+
+    private func handleAppear() {
+        if isCurrent, onBack == nil { DYBoostRouter.shared.adopt(boost) }
+        if videoLandscape.active { scheduleFullscreenChromeAutoHide() }
     }
 
     private func sendDanmaku() {

@@ -3436,6 +3436,7 @@ struct DYAuthorScreen: View {
     /// 刚刚看过的作品 ID；不传就取打开主页那一刻正在播的视频（只有它确实是这个作者的作品才会标出来）
     var focusAwemeID: String? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @State private var recentID: String?
     @State private var user: DYUser?
     @State private var err: String?
