@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 概念模式：交互沿用经典（系统 Tab、左右滑切频道、经典评论/分享面板），只换首页外壳——
 /// 顶栏同经典（关注 / 推荐 / 直播 / 搜索）；右缘：上面一列互动按钮（只有图标，没有底板、没有头像），
-/// 下面是导航胶囊（浅黑玻璃：信息 / 我的 / 更多）。概念简洁的导航胶囊仍是 推荐 / 直播 / 信息 / 我的 / 更多。
+/// 下面是导航胶囊（浅黑玻璃：信息 / 我的 / 更多）。概念简洁的导航胶囊仍是 推荐 / 直播 / 消息 / 我的 / 更多。
 /// 手指按住导航胶囊：胶囊放大，指下那一格弹出放大镜 + 文字，滑动跟手，松手落在哪格就去哪格。
 enum DYConceptMetrics {
     /// 概念简洁转发对话框的显示比例：原尺寸的 0.9
@@ -75,7 +75,7 @@ enum DYConceptNavSlots {
     /// 设置页里可选的全部图标（与首页「更多」面板的格子一一对应）
     static let options: [Option] = [
         Option(id: "live", title: "直播", icon: "dot.radiowaves.left.and.right"),
-        Option(id: "messages", title: "信息", icon: "bubble.left.and.bubble.right"),
+        Option(id: "messages", title: "消息", icon: "bubble.left.and.bubble.right"),
         Option(id: "mine", title: "我的", icon: "person.crop.circle"),
         Option(id: "douyin.concept.follow", title: "关注", icon: "person.2"),
         Option(id: "douyin.concept.search", title: "搜索", icon: "magnifyingglass"),
@@ -125,7 +125,7 @@ struct DYConceptNavSlotsScreen: View {
                     Text("固定").font(.subheadline).foregroundStyle(Color.ddSecondaryLabel)
                 }
             } footer: {
-                Text("换下来的直播 / 信息 / 我的会放进「更多」面板里，照样能点到。")
+                Text("换下来的直播 / 消息 / 我的会放进「更多」面板里，照样能点到。")
             }
             Section {
                 Button("恢复默认") { raw = DYConceptNavSlots.encode(DYConceptNavSlots.defaults) }
@@ -218,7 +218,7 @@ struct DYConceptNavCapsule: View {
               selected: channel == .live, action: { onChannel(.live) })
     }
     private var messagesEntry: Entry {
-        Entry(id: "messages", title: unread > 0 ? "信息 · \(unreadText) 条" : "信息",
+        Entry(id: "messages", title: unread > 0 ? "消息 · \(unreadText) 条" : "消息",
               icon: messagesSelected ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right",
               selected: messagesSelected, action: onMessages)
     }
@@ -246,7 +246,7 @@ struct DYConceptNavCapsule: View {
         }
     }
 
-    /// 「更多」面板实际显示的格子：已放到胶囊上的不重复；被换下来的直播 / 信息 / 我的排到最前
+    /// 「更多」面板实际显示的格子：已放到胶囊上的不重复；被换下来的直播 / 消息 / 我的排到最前
     private var panelItems: [DYConceptMoreItem] {
         guard showsChannels else { return moreItems }
         let used = Set(slotIDs)
@@ -322,7 +322,7 @@ struct DYConceptNavCapsule: View {
 
     /// 「更多」玻璃对话框：三列图标格，右缘尖角指向「更多」那格
     private var morePanel: some View {
-        let columns = Array(repeating: GridItem(.fixed(DYConceptMetrics.moreTile), spacing: 6), count: 3)
+        let columns = Array(repeating: GridItem(.fixed(DYConceptMetrics.moreTile), spacing: 8), count: 3)
         return VStack(alignment: .trailing, spacing: 10) {
             HStack {
                 Text("更多").font(.headline).foregroundStyle(theme.media.onMedia.color(for: scheme))
@@ -341,9 +341,9 @@ struct DYConceptNavCapsule: View {
                 ForEach(panelItems) { item in moreTile(item) }
             }
         }
-        .padding(14)
+        .padding(DYV12Metrics.modulePadding)
         .padding(onLeft ? .leading : .trailing, DYConceptMetrics.bubbleTail)
-        .frame(width: DYConceptMetrics.moreTile * 3 + 6 * 2 + 28 + DYConceptMetrics.bubbleTail)
+        .frame(width: DYConceptMetrics.moreTile * 3 + 8 * 2 + 32 + DYConceptMetrics.bubbleTail)
         .ddGlassEffect(.regular.tint(Color.black.opacity(0.6)),
                      in: DYSpeechBubble(radius: 20, tail: DYConceptMetrics.bubbleTail,
                                         tailBottom: DYConceptMetrics.bubbleTailBottom, tailOnLeading: onLeft))
@@ -363,16 +363,26 @@ struct DYConceptNavCapsule: View {
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 20, weight: .medium, design: .rounded))
+                    .font(.system(size: 24, weight: .medium, design: .rounded))
                     .foregroundStyle(on ? accent : theme.media.onMedia.color(for: scheme))
-                    .frame(width: 46, height: 46)
-                    .background(Circle().fill(on ? accent.opacity(0.22) : Color.white.opacity(0.1)))
+                    .frame(width: DYV12Metrics.iconLarge, height: DYV12Metrics.iconLarge)
+                    .background {
+                        RoundedRectangle(cornerRadius: DYV12Metrics.tileInnerRadius, style: .continuous)
+                            .fill(on ? accent.opacity(0.22) : Color.white.opacity(0.1))
+                            .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 3)
+                    }
                 Text(item.title)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(theme.media.onMedia.color(for: scheme).opacity(on ? 1 : 0.85))
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(width: DYConceptMetrics.moreTile, height: 74)
+            .frame(width: DYConceptMetrics.moreTile, height: 92)
+            .background {
+                RoundedRectangle(cornerRadius: DYV12Metrics.tileRadius, style: .continuous)
+                    .fill(on ? accent.opacity(0.12) : Color.white.opacity(scheme == .dark ? 0.055 : 0.08))
+                    .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: DYV12Metrics.tileRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

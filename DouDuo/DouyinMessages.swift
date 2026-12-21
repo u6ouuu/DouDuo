@@ -1492,7 +1492,7 @@ struct DYMessagesScreen: View {
             // 我的：直接进「我的」
             if mineContent != nil || (onMine != nil && !DDChromeMode.isClassic(chromeModeRaw)) {
                 VStack(spacing: theme.media.actionItemSpacing) {
-                    railButton(icon: "bubble.left.and.bubble.right", title: "信息", selected: !showingMine, badge: 0,
+                    railButton(icon: "bubble.left.and.bubble.right", title: "消息", selected: !showingMine, badge: 0,
                                dot: showingMine && unreadTotal > 0,
                                id: "douyin.messages.tab.messages") {
                         if showingMine { withAnimation(.easeOut(duration: 0.18)) { showingMine = false } }

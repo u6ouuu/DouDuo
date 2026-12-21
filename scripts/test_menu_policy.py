@@ -48,10 +48,10 @@ class MenuPolicyTests(unittest.TestCase):
     def test_module_menu_has_messages_and_mine_entries(self):
         menu = block(FEED, "private func minimalModuleButton")
         tail = menu.split('minimalMenuRow("搜索"', 1)[1]
-        self.assertIn('minimalMenuRow("信息"', tail)
+        self.assertIn('minimalMenuRow("消息"', tail)
         self.assertIn('"douyin.module.messages"', tail)
         self.assertIn('minimalMenuRow("我的"', tail)
-        info = tail.split('minimalMenuRow("信息"', 1)[1].split('minimalMenuRow("我的"', 1)[0]
+        info = tail.split('minimalMenuRow("消息"', 1)[1].split('minimalMenuRow("我的"', 1)[0]
         self.assertIn("messagesStartOnMine = false; showMessages = true", info)
         self.assertIn("noticeUnread > 0", info)
 
@@ -114,7 +114,7 @@ class MenuPolicyTests(unittest.TestCase):
         tabs = block(FEED, "enum DYTab:")
         for title in ("关注", "推荐", "直播"):
             self.assertIn('"' + title + '"', tabs)
-        self.assertIn('Text("信息")', top)
+        self.assertIn('Text("消息")', top)
         self.assertIn("showMessages = true", top)
         self.assertNotIn("myUser?.name", top)
         self.assertNotIn("showName", top)

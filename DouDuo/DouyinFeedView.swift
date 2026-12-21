@@ -2091,7 +2091,7 @@ enum DYTopBarLayout {
     static let rightAll = ["search", "mine"]
     static let defaultRaw = "follow,recommend,live,messages|search,mine|"
     static let titles: [String: String] = [
-        "follow": "关注", "recommend": "推荐", "live": "直播", "messages": "信息",
+        "follow": "关注", "recommend": "推荐", "live": "直播", "messages": "消息",
         "search": "搜索", "mine": "我的（头像）"
     ]
     static let icons: [String: String] = [
@@ -2963,9 +2963,12 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                     if id == "search" {
                         Button { openSearch() } label: {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 21, weight: .semibold))
+                                .font(.system(size: 20, weight: .semibold))
                                 .foregroundStyle(fg.opacity(0.95))
-                                .frame(width: 28, height: 44)
+                                .frame(width: DYV12Metrics.touchTarget, height: DYV12Metrics.touchTarget)
+                                .background(.ultraThinMaterial, in: Circle())
+                                .background(Circle().fill(Color.black.opacity(0.24)))
+                                .shadow(color: .black.opacity(0.26), radius: 9, y: 4)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -2980,10 +2983,13 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                                     .font(.system(size: 21))
                                     .foregroundStyle(fg.opacity(0.62))
                             }
-                            .frame(width: 28, height: 28)
+                            .frame(width: 36, height: 36)
                             .clipShape(Circle())
-                            .overlay(Circle().stroke(fg.opacity(0.55), lineWidth: 1))
-                            .frame(width: 28, height: 44)
+                            .padding(2)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .background(Circle().fill(Color.black.opacity(0.22)))
+                            .shadow(color: .black.opacity(0.26), radius: 9, y: 4)
+                            .frame(width: DYV12Metrics.touchTarget, height: DYV12Metrics.touchTarget)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -3025,7 +3031,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     private func topMessagesButton(fg: Color, tabShift: CGFloat) -> some View {
         Button { showMessages = true } label: {
             VStack(spacing: 3) {
-                Text("信息")
+                Text("消息")
                     .font(.headline.weight(.medium))
                     .foregroundStyle(fg.opacity(0.62))
                     .lineLimit(1).fixedSize()
@@ -3045,7 +3051,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("信息")
+        .accessibilityLabel("消息")
         .accessibilityIdentifier("douyin.messages.top")
     }
 
@@ -3423,7 +3429,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                     Divider().padding(.vertical, 4)
                     minimalMenuRow("搜索", "magnifyingglass", id: "douyin.module.search") { openSearch() }
                     // 「我的」照旧进我的页（同一页的两个分栏）
-                    minimalMenuRow("信息", "bubble.left.and.bubble.right", badge: noticeUnread > 0, id: "douyin.module.messages") {
+                    minimalMenuRow("消息", "bubble.left.and.bubble.right", badge: noticeUnread > 0, id: "douyin.module.messages") {
                         messagesStartOnMine = false; showMessages = true
                     }
                     minimalMenuRow("我的", "person.crop.circle", id: "douyin.module.mine") {
@@ -5074,6 +5080,18 @@ struct DYUpstreamVideoPage: View {
     @FocusState private var danmakuFocused: Bool
     @StateObject private var dm = DYDanmakuModel()
     @StateObject private var videoLandscape = DYVideoLandscape.shared
+    @AppStorage(DYFullscreenChrome.tapHideKey) private var fullscreenTapHide = DYFullscreenChrome.defaultTapHide
+    @AppStorage(DYFullscreenChrome.autoHideKey) private var fullscreenAutoHide = DYFullscreenChrome.defaultAutoHide
+    @AppStorage(DYFullscreenChrome.progressStyleKey) private var fullscreenProgressStyleRaw = DYFullscreenProgressStyle.capsule.rawValue
+    @State private var fullscreenChromeVisible = true
+    @State private var fullscreenChromeHideTask: Task<Void, Never>?
+    private var fullscreenProgressStyle: DYFullscreenProgressStyle {
+        DYFullscreenProgressStyle(rawValue: fullscreenProgressStyleRaw) ?? .capsule
+    }
+    private var landscapeSingleTapHandler: (() -> Void)? {
+        guard fullscreenTapHide else { return nil }
+        return { toggleFullscreenChrome() }
+    }
     @AppStorage(DYVideoFit.preferenceKey) private var autoFit = true
     @AppStorage("douyin_danmaku_v1") private var danmakuOn = true
     @AppStorage("douyin_playback_rate_v1") private var playbackRate = 1.0
@@ -5143,7 +5161,9 @@ struct DYUpstreamVideoPage: View {
                                         headEndSeconds: nil,
                                         continuationURL: nil,
                                         onContextMenu: { if !chromeHidden { showMoreSheet = true } },
-                                        boost: boost)
+                                        boost: boost,
+                                        fullscreenLandscape: videoLandscape.active,
+                                        onLandscapeSingleTap: landscapeSingleTapHandler)
                         .environment(\.duoCleanScreen, immersed)
                 }
             } else if usesOfflineFile {
@@ -5227,25 +5247,44 @@ struct DYUpstreamVideoPage: View {
         .overlay {
             if conceptStandalone, !commentsOpen, !videoLandscape.active { conceptStandaloneRail(fg) }
         }
+        .overlay {
+            if videoLandscape.active, isCurrent {
+                DYFullscreenChromeOverlay(
+                    title: item.author.name.isEmpty ? "全屏播放" : item.author.name,
+                    duration: item.duration,
+                    progressStyle: fullscreenProgressStyle,
+                    visible: fullscreenChromeVisible,
+                    insets: insets,
+                    elapsed: { DDNowPlaying.id == item.id ? DDNowPlaying.time : 0 },
+                    commentCount: item.stats.comment,
+                    isMuted: muted,
+                    rate: playbackRate,
+                    danmakuOn: danmakuOn,
+                    onExit: {
+                        fullscreenChromeHideTask?.cancel()
+                        videoLandscape.exit()
+                    },
+                    onMore: {
+                        showMoreSheet = true
+                        revealFullscreenChrome()
+                    },
+                    onComments: { onComments() },
+                    onCycleRate: {
+                        cycleRate()
+                        revealFullscreenChrome()
+                    },
+                    onToggleMute: {
+                        muted.toggle()
+                        revealFullscreenChrome()
+                    },
+                    onToggleDanmaku: {
+                        danmakuOn.toggle()
+                        revealFullscreenChrome()
+                    })
+            }
+        }
         .overlay(alignment: .topLeading) {
-            if videoLandscape.active {
-                Button { videoLandscape.exit() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
-                        Text("退出横屏").font(.system(size: 14, weight: .semibold))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 13).padding(.vertical, 8)
-                    .background(Capsule().fill(.black.opacity(0.46)))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, max(insets.leading, 32) + 12)
-                .padding(.top, max(insets.top, 12) + 2)
-                .accessibilityLabel("退出横屏")
-                .accessibilityIdentifier("douyin.video.landscape.exit")
-            } else if let onBack, !commentsOpen, !immersed {
+            if let onBack, !videoLandscape.active, !commentsOpen, !immersed {
                 backButton(fg, onBack)
                     .themeShadow(.mediaLabel)
                     .padding(.leading, 12)
@@ -5260,8 +5299,9 @@ struct DYUpstreamVideoPage: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(fg)
                         .frame(width: 38, height: 38)
-                        .background(Circle().fill(.black.opacity(0.30)))
-                        .overlay(Circle().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+                        .background(.ultraThinMaterial, in: Circle())
+                        .background(Circle().fill(.black.opacity(0.26)))
+                        .shadow(color: .black.opacity(0.26), radius: 9, y: 4)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -5301,11 +5341,36 @@ struct DYUpstreamVideoPage: View {
         .onChange(of: isCurrent) { _, c in
             if !c {
                 dm.showInput = false; showForwardBubble = false
+                fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
+                fullscreenChromeVisible = true
                 if videoLandscape.active { videoLandscape.reset() }
             }
             if c, onBack == nil { DYBoostRouter.shared.adopt(boost) }
         }
-        .onAppear { if isCurrent, onBack == nil { DYBoostRouter.shared.adopt(boost) } }
+        .onChange(of: videoLandscape.active) { _, active in
+            fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
+            withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
+            if active { scheduleFullscreenChromeAutoHide() }
+        }
+        .onChange(of: fullscreenTapHide) { _, on in
+            if !on {
+                fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
+                withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
+            } else if videoLandscape.active {
+                scheduleFullscreenChromeAutoHide()
+            }
+        }
+        .onChange(of: showMoreSheet) { _, shown in
+            if !shown && videoLandscape.active { revealFullscreenChrome() }
+        }
+        .onDisappear {
+            fullscreenChromeHideTask?.cancel()
+            fullscreenChromeHideTask = nil
+        }
+        .onAppear {
+            if isCurrent, onBack == nil { DYBoostRouter.shared.adopt(boost) }
+            if videoLandscape.active { scheduleFullscreenChromeAutoHide() }
+        }
         // 弹幕：轮到这条时才拉（一次拉整条视频的）——共用 DYDanmakuModel
         .task(id: isCurrent) { await dm.load(item, isCurrent: isCurrent, bridge: bridge) }
     }
@@ -5754,6 +5819,34 @@ struct DYUpstreamVideoPage: View {
         let i = steps.firstIndex(of: playbackRate) ?? 0
         playbackRate = steps[(i + 1) % steps.count]
         DYActionHUD.show(rateTitle(playbackRate), icon: "speedometer")
+    }
+
+    /// v12 全屏沉浸：单击屏幕显示 / 隐藏控制层（开启「单击显示 / 隐藏」时由手势层接管）
+    private func toggleFullscreenChrome() {
+        guard videoLandscape.active else { return }
+        fullscreenChromeHideTask?.cancel()
+        fullscreenChromeHideTask = nil
+        withAnimation(.snappy(duration: 0.2)) { fullscreenChromeVisible.toggle() }
+        if fullscreenChromeVisible { scheduleFullscreenChromeAutoHide() }
+    }
+
+    private func revealFullscreenChrome() {
+        guard videoLandscape.active else { return }
+        if !fullscreenChromeVisible {
+            withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
+        }
+        scheduleFullscreenChromeAutoHide()
+    }
+
+    private func scheduleFullscreenChromeAutoHide() {
+        fullscreenChromeHideTask?.cancel()
+        fullscreenChromeHideTask = nil
+        guard fullscreenTapHide, fullscreenAutoHide else { return }
+        fullscreenChromeHideTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_200_000_000)
+            guard !Task.isCancelled, videoLandscape.active, fullscreenChromeVisible else { return }
+            withAnimation(.easeOut(duration: 0.22)) { fullscreenChromeVisible = false }
+        }
     }
 
 }
@@ -6825,30 +6918,34 @@ struct DYCommentPanel: View {
     /// 底部栏里的图标键：统一 34×40 的点击区，图标 19pt，不再挤成一团
     private func composerGlyph(_ systemName: String, active: Bool) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: 19, weight: .regular))
+            .font(.system(size: 20, weight: .regular))
             .foregroundStyle(active ? theme.accent.color(for: scheme) : Color.ddSecondaryLabel)
-            .frame(width: 34, height: 40)
+            .frame(width: 40, height: DYV12Metrics.touchTarget)
             .contentShape(Rectangle())
     }
 
     private var sendButton: some View {
-        Button { Task { await send() } } label: {
-            ZStack {
-                Capsule().fill(hasCommentContent ? theme.accent.color(for: scheme) : Color.primary.opacity(scheme == .dark ? 0.12 : 0.06))
+        let active = hasCommentContent
+        let accent = theme.accent.color(for: scheme)
+        return Button { Task { await send() } } label: {
+            Group {
                 if sending {
                     ProgressView().controlSize(.mini).tint(.white)
                 } else {
                     Text("发送")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(hasCommentContent ? Color.white : Color.ddTertiaryLabel)
+                        .foregroundStyle(active ? Color.white : Color.ddTertiaryLabel)
                         .lineLimit(1)
                 }
             }
-            .frame(minWidth: 54, minHeight: 36)
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(hasCommentContent ? 0 : 0.08), lineWidth: 1))
+            // v12：固定宽高，绝不跟着输入框或键盘安全区纵向拉伸
+            .frame(width: 60, height: DYV12Metrics.touchTarget)
+            .background(Capsule().fill(active ? accent : Color.primary.opacity(scheme == .dark ? 0.12 : 0.06)))
+            .shadow(color: active ? accent.opacity(scheme == .dark ? 0.32 : 0.22) : .clear, radius: 8, y: 3)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: true)
         .disabled(!hasCommentContent || sending || imageLoading)
         .padding(.leading, 2)
         .accessibilityLabel("发送")
@@ -6914,12 +7011,12 @@ struct DYCommentPanel: View {
                     .submitLabel(.send)
                     .onSubmit { if hasCommentContent && !sending && !imageLoading { Task { await send() } } }
                     .focused($inputFocused)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .frame(minHeight: 42)
-                    .background(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: DYV12Metrics.inputMedium)
+                    .background(RoundedRectangle(cornerRadius: DYV12Metrics.inputMedium / 2, style: .continuous)
                         .fill(Color.primary.opacity(scheme == .dark ? 0.09 : 0.05)))
-                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                    .overlay(RoundedRectangle(cornerRadius: DYV12Metrics.inputMedium / 2, style: .continuous)
                         .strokeBorder(inputFocused ? theme.accent.color(for: scheme).opacity(0.45) : Color.primary.opacity(0.06), lineWidth: 1))
                     .onChange(of: inputFocused) { _, on in if on { DYCommentTiming.composeBegan() } }
                     .accessibilityIdentifier("douyin.comment.input")
@@ -6951,6 +7048,7 @@ struct DYCommentPanel: View {
                 }
                 .fixedSize(horizontal: true, vertical: false)
             }
+            .fixedSize(horizontal: false, vertical: true)
             if showEmoji {
                 if emojis.isEmpty {
                     HStack(spacing: 8) {

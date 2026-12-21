@@ -71,7 +71,7 @@ struct DYMoreBubbleView: View {
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var scheme
 
-    private static var width: CGFloat { DYConceptMetrics.moreTile * 3 + 6 * 2 + 28 }
+    private static var width: CGFloat { DYConceptMetrics.moreTile * 3 + 8 * 2 + 32 }
 
     var body: some View {
         GeometryReader { geo in
@@ -108,7 +108,7 @@ struct DYMoreBubbleView: View {
     }
 
     private func panel(tail: CGFloat, tailBottom: CGFloat) -> some View {
-        let columns = Array(repeating: GridItem(.fixed(DYConceptMetrics.moreTile), spacing: 6), count: 3)
+        let columns = Array(repeating: GridItem(.fixed(DYConceptMetrics.moreTile), spacing: 8), count: 3)
         return VStack(alignment: .trailing, spacing: 10) {
             HStack {
                 Text(model.title).font(.headline).foregroundStyle(theme.media.onMedia.color(for: scheme))
@@ -127,7 +127,7 @@ struct DYMoreBubbleView: View {
                 ForEach(model.items) { item in tile(item) }
             }
         }
-        .padding(14)
+        .padding(DYV12Metrics.modulePadding)
         .padding(.trailing, tail)
         .ddGlassEffect(.regular.tint(Color.black.opacity(0.6)),
                      in: DYSpeechBubble(radius: 20, tail: tail, tailBottom: tailBottom))
@@ -147,17 +147,26 @@ struct DYMoreBubbleView: View {
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 20, weight: .medium, design: .rounded))
+                    .font(.system(size: 24, weight: .medium, design: .rounded))
                     .foregroundStyle(on ? accent : theme.media.onMedia.color(for: scheme))
-                    .frame(width: 46, height: 46)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? accent.opacity(0.22) : theme.media.onMedia.color(for: scheme).opacity(0.1)))
+                    .frame(width: DYV12Metrics.iconLarge, height: DYV12Metrics.iconLarge)
+                    .background {
+                        RoundedRectangle(cornerRadius: DYV12Metrics.tileInnerRadius, style: .continuous)
+                            .fill(on ? accent.opacity(0.24) : theme.media.onMedia.color(for: scheme).opacity(0.10))
+                            .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 3)
+                    }
                 Text(item.title)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(theme.media.onMedia.color(for: scheme).opacity(on ? 1 : 0.85))
+                    .foregroundStyle(theme.media.onMedia.color(for: scheme).opacity(on ? 1 : 0.86))
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(width: DYConceptMetrics.moreTile, height: 74)
-            .contentShape(Rectangle())
+            .frame(width: DYConceptMetrics.moreTile, height: 92)
+            .background {
+                RoundedRectangle(cornerRadius: DYV12Metrics.tileRadius, style: .continuous)
+                    .fill(on ? accent.opacity(0.12) : Color.white.opacity(scheme == .dark ? 0.055 : 0.08))
+                    .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: DYV12Metrics.tileRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
@@ -253,7 +262,7 @@ struct DYUpstreamMoreSheet: View {
                 sheetButton(item, height: 76) {
                     VStack(spacing: 8) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 22, weight: .regular))
+                            .font(.system(size: 28, weight: .regular))
                             .foregroundStyle(color(item))
                         Text(item.title)
                             .font(.system(size: 13, weight: .medium))
@@ -266,7 +275,11 @@ struct DYUpstreamMoreSheet: View {
             }
         }
         .frame(height: 78)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(cardFill))
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(cardFill)
+                .shadow(color: .black.opacity(0.20), radius: 14, x: 0, y: 7)
+        }
     }
 
     private var tileGrid: some View {
@@ -276,7 +289,7 @@ struct DYUpstreamMoreSheet: View {
                 sheetButton(item, height: 88) {
                     VStack(spacing: 8) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 23, weight: .regular))
+                            .font(.system(size: DYV12Metrics.iconRegular, weight: .regular))
                             .foregroundStyle(color(item))
                         Text(item.title)
                             .font(.system(size: 13, weight: .medium))
@@ -285,8 +298,11 @@ struct DYUpstreamMoreSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(item.isOn == true ? accent.opacity(0.20) : cardFill))
+                .background {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(item.isOn == true ? accent.opacity(0.20) : cardFill)
+                        .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 5)
+                }
                 .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
             }
         }
@@ -351,7 +367,11 @@ struct DYUpstreamMoreSheet: View {
                 }
             }
         }
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(cardFill))
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(cardFill)
+                .shadow(color: .black.opacity(0.20), radius: 14, x: 0, y: 7)
+        }
     }
 
     private var divider: some View {

@@ -10,7 +10,7 @@ enum DYDoubleTapOption {
 
 /// 本仓库（iOS 17 适配版）的版本标识：版本号沿用上游 3.1.0 (159) 不动，「关于」里用单独的适配版本区分。
 enum DDAdaptation {
-    static let release = "v11"
+    static let release = "v12"
     static let repo = "u6ouuu/DouDuo"
     static let upstreamRepo = "81199000/DouDuo"
     static var repoURL: URL { URL(string: "https://github.com/\(repo)")! }
@@ -28,6 +28,7 @@ enum DDAdaptation {
     v9  设置新增「顶栏布局」，可自定义顶栏按钮的显示与顺序；所有返回键统一移到左上角圆形按钮；全应用菜单、弹窗、卡片圆角与图标线条风格统一；更多菜单图标重新绘制更协调
     v10 新增 iOS 18 深色图标（顶部 #313131 → 底部 #141414 线性渐变，图案不变，可用于 Homescreen18）；更多菜单版面收紧、倍速档位单行不折行、左上角倍速角标按文字收紧；顶栏 / 文案 / 进度条时间 / 搜索页左右边距统一对齐；作者主页支持下拉或点空白直接关闭，打开作品返回更顺；直播横屏点画面空白即可切换显示 / 隐藏控件，横转竖保持直播间不退出
     v11 视频文案自动展开重做并做成「设置 → 视频文案」开关 + 判断方式（智能避让 / 按点赞位置 / 仅视频下方留白）+ 最长行数上限，全屏视频不挡画面、手动展开保持原生完整高度不裁切；评论输入栏改为相册 / 表情 / 发送靠右的抖音同款布局，保留输入 @ 的好友面板；视频页新增独立「横屏观看」按钮，全屏横屏左上角可「退出横屏」，原整机锁定横屏移入设置并命名「全局横屏」；长按两侧 2 倍速区域收窄，优化上下滑动响应；作者主页简介直接完整展开，我的 / 作者主页显示抖音号；设置页视觉重构，更多 / 分享 / 视频设置菜单统一深色玻璃卡片风格
+    v12 全屏沉浸模式重做：底部玻璃控制台、等宽时间与三套进度条样式（胶囊 / 细线 / 分段）、单击画面显示 / 隐藏控制层、自动隐藏与评论 / 倍速 / 弹幕 / 静音快捷控制，全部可在设置 → 全屏与沉浸里调整；修复评论输入栏发送按钮在键盘弹出时被纵向拉伸；全局「信息」文案统一改为「消息」；个人主页头部与作品网格视觉对齐；设置页新增三套样式（玻璃卡片 / 极简清单 / 仪表盘）并重排分组；主页与更多菜单按钮统一为同心圆角 + 多层柔和阴影
     """
 }
 
@@ -80,21 +81,65 @@ struct DYSettingsScreen: View {
     @AppStorage(DYCaptionAutoExpand.enabledKey) private var captionAutoExpand = true
     @AppStorage(DYCaptionAutoExpand.modeKey) private var captionAutoExpandMode = DYCaptionAutoExpand.Mode.smart.rawValue
     @AppStorage(DYCaptionAutoExpand.maxLinesKey) private var captionAutoExpandMaxLines = 0
+    @AppStorage(DYFullscreenChrome.tapHideKey) private var fullscreenTapHide = DYFullscreenChrome.defaultTapHide
+    @AppStorage(DYFullscreenChrome.autoHideKey) private var fullscreenAutoHide = DYFullscreenChrome.defaultAutoHide
+    @AppStorage(DYFullscreenChrome.progressStyleKey) private var fullscreenProgressStyleRaw = DYFullscreenProgressStyle.capsule.rawValue
+    @AppStorage(DYSettingsV12Style.key) private var settingsStyleRaw = DYSettingsV12Style.glass.rawValue
 
     private var accent: Color { theme.accent.color(for: scheme) }
+    private var settingsStyle: DYSettingsV12Style { DYSettingsV12Style(rawValue: settingsStyleRaw) ?? .glass }
+    private var fullscreenProgressStyle: DYFullscreenProgressStyle {
+        DYFullscreenProgressStyle(rawValue: fullscreenProgressStyleRaw) ?? .capsule
+    }
+
     var body: some View {
         NavigationStack {
-            List {
+            Group {
+                switch settingsStyle {
+                case .glass:
+                    settingsList
+                        .listStyle(.insetGrouped)
+                        .listSectionSpacing(DYV12Metrics.outerSpacing)
+                        .environment(\.defaultMinListRowHeight, DYV12Metrics.listRowHeight)
+                case .minimal:
+                    settingsList
+                        .listStyle(.plain)
+                        .listSectionSpacing(DYV12Metrics.elementSpacing)
+                        .environment(\.defaultMinListRowHeight, DYV12Metrics.listRowCompactHeight)
+                case .dashboard:
+                    settingsList
+                        .listStyle(.insetGrouped)
+                        .listSectionSpacing(DYV12Metrics.elementSpacing)
+                        .environment(\.defaultMinListRowHeight, DYV12Metrics.listRowCompactHeight)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(DDSettingBackdrop(style: settingsStyle))
+            // 苹果设置同款：菜单当前值灰色，开关绿色
+            .tint(.secondary)
+            .navigationTitle("设置")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }.accessibilityIdentifier("settings.done")
+                }
+            }
+            .task { await loadCacheSize() }
+        }
+    }
+
+    private var settingsList: some View {
+        List {
                 Section {
                     HStack(spacing: 14) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .fill(LinearGradient(colors: [Color(red: 1, green: 0.18, blue: 0.33), Color(red: 0.98, green: 0.36, blue: 0.48)],
                                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                             Image(systemName: "play.rectangle.fill")
-                                .font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
+                                .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
                         }
-                        .frame(width: 52, height: 52)
+                        .frame(width: DYV12Metrics.iconLarge, height: DYV12Metrics.iconLarge)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("抖多").font(.title3.weight(.bold)).foregroundStyle(Color.primary)
                             Text("v\(DDUpdateChecker.currentVersion) · iOS 17 适配 \(DDAdaptation.release)")
@@ -105,6 +150,20 @@ struct DYSettingsScreen: View {
                     .padding(.vertical, 4)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                }
+
+                Section {
+                    DDSettingRow(icon: settingsStyle.icon, tint: DDSettingTint.gray, title: "设置样式",
+                                 subtitle: settingsStyle.subtitle) {
+                        Picker("设置样式", selection: $settingsStyleRaw) {
+                            ForEach(DYSettingsV12Style.allCases) { st in Text(st.title).tag(st.rawValue) }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 186)
+                        .accessibilityIdentifier("settings.style")
+                    }
+                } header: { Text("外观与排序") } footer: {
+                    Text("三套样式即时切换，所有开关和分组顺序保持一致。")
                 }
 
                 Section {
@@ -254,6 +313,34 @@ struct DYSettingsScreen: View {
                             .accessibilityIdentifier("settings.autoPip")
                     }
                 } header: { Text("播放") }
+
+                Section {
+                    DDSettingRow(icon: "hand.tap.fill", tint: DDSettingTint.blue, title: "全屏单击显示 / 隐藏",
+                                 subtitle: fullscreenTapHide ? "横屏全屏时单击画面切换控制层，双击仍点赞" : "关闭后全屏单击仍为暂停 / 继续") {
+                        Toggle("全屏单击显示 / 隐藏", isOn: $fullscreenTapHide)
+                            .labelsHidden().tint(Color(uiColor: .systemGreen))
+                            .accessibilityIdentifier("settings.fullscreen.tapHide")
+                    }
+                    DDSettingRow(icon: "timer", tint: DDSettingTint.blue, title: "控制层自动隐藏",
+                                 subtitle: !fullscreenTapHide ? "需先开启「全屏单击显示 / 隐藏」" : (fullscreenAutoHide ? "无操作约 4 秒后自动淡出，单击随时唤回" : "控制层一直显示，需要单击手动隐藏")) {
+                        Toggle("控制层自动隐藏", isOn: $fullscreenAutoHide)
+                            .labelsHidden().tint(Color(uiColor: .systemGreen))
+                            .disabled(!fullscreenTapHide)
+                            .accessibilityIdentifier("settings.fullscreen.autoHide")
+                    }
+                    DDSettingRow(icon: "slider.horizontal.3", tint: DDSettingTint.blue, title: "进度条样式",
+                                 subtitle: fullscreenProgressStyle.detail) {
+                        Picker("进度条样式", selection: $fullscreenProgressStyleRaw) {
+                            ForEach(DYFullscreenProgressStyle.allCases) { style in
+                                Text(style.title).tag(style.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .accessibilityIdentifier("settings.fullscreen.progressStyle")
+                    }
+                } header: { Text("全屏与沉浸") } footer: {
+                    Text("全屏控制台包含：退出全屏、更多、评论、倍速、弹幕、静音，以及等宽实时时间与进度条。")
+                }
 
                 Section {
                     DDSettingRow(icon: "text.alignleft", tint: DDSettingTint.blue, title: "自动展开文案",
@@ -452,21 +539,6 @@ struct DYSettingsScreen: View {
                     }
                     .accessibilityIdentifier("douyin.about.entry")
                 } header: { Text("关于") }
-            }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(18)
-            .scrollContentBackground(.hidden)
-            .background(DDSettingBackdrop())
-            // 苹果设置同款：菜单当前值灰色，开关绿色
-            .tint(.secondary)
-            .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }.accessibilityIdentifier("settings.done")
-                }
-            }
-            .task { await loadCacheSize() }
         }
     }
 
@@ -480,15 +552,37 @@ struct DYSettingsScreen: View {
 /// v11 设置页背景：深邃渐变 + 顶部一点暖光，分组卡片保持系统 insetGrouped 的圆角
 private struct DDSettingBackdrop: View {
     @Environment(\.colorScheme) private var scheme
+    var style: DYSettingsV12Style = .glass
     var body: some View {
         ZStack {
             Color(uiColor: .systemGroupedBackground)
-            LinearGradient(colors: scheme == .dark
-                           ? [Color(red: 0.10, green: 0.09, blue: 0.13), Color(red: 0.04, green: 0.04, blue: 0.055), Color(red: 0.02, green: 0.02, blue: 0.03)]
-                           : [Color(red: 0.96, green: 0.97, blue: 1.0), Color(red: 0.95, green: 0.95, blue: 0.97)],
-                           startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [Color(red: 1, green: 0.17, blue: 0.33).opacity(scheme == .dark ? 0.12 : 0.06), .clear],
-                           center: .topTrailing, startRadius: 10, endRadius: 420)
+            switch style {
+            case .glass:
+                Group {
+                    LinearGradient(colors: scheme == .dark
+                                   ? [Color(red: 0.10, green: 0.09, blue: 0.13), Color(red: 0.04, green: 0.04, blue: 0.055), Color(red: 0.02, green: 0.02, blue: 0.03)]
+                                   : [Color(red: 0.96, green: 0.97, blue: 1.0), Color(red: 0.95, green: 0.95, blue: 0.97)],
+                                   startPoint: .top, endPoint: .bottom)
+                    RadialGradient(colors: [Color(red: 1, green: 0.17, blue: 0.33).opacity(scheme == .dark ? 0.12 : 0.06), .clear],
+                                   center: .topTrailing, startRadius: 10, endRadius: 420)
+                }
+            case .minimal:
+                LinearGradient(colors: scheme == .dark
+                               ? [Color(red: 0.075, green: 0.075, blue: 0.085), Color(red: 0.045, green: 0.045, blue: 0.052)]
+                               : [Color(red: 0.97, green: 0.97, blue: 0.98), Color(red: 0.94, green: 0.94, blue: 0.955)],
+                               startPoint: .top, endPoint: .bottom)
+            case .dashboard:
+                Group {
+                    LinearGradient(colors: scheme == .dark
+                                   ? [Color(red: 0.12, green: 0.10, blue: 0.14), Color(red: 0.055, green: 0.05, blue: 0.075), Color(red: 0.025, green: 0.025, blue: 0.035)]
+                                   : [Color(red: 0.97, green: 0.96, blue: 1.0), Color(red: 0.94, green: 0.95, blue: 0.98)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    RadialGradient(colors: [DYV12Palette.accent.opacity(scheme == .dark ? 0.2 : 0.09), .clear],
+                                   center: .topTrailing, startRadius: 10, endRadius: 520)
+                    RadialGradient(colors: [Color(red: 0.22, green: 0.55, blue: 1.0).opacity(scheme == .dark ? 0.1 : 0.05), .clear],
+                                   center: .bottomLeading, startRadius: 20, endRadius: 430)
+                }
+            }
         }
         .ignoresSafeArea()
     }
@@ -517,8 +611,8 @@ struct DDSettingRow<Trailing: View>: View {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.white)
-                .frame(width: 29, height: 29)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .frame(width: DYV12Metrics.iconRegular, height: DYV12Metrics.iconRegular)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body).foregroundStyle(.primary).layoutPriority(1)
                 if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(Color.ddSecondaryLabel) }

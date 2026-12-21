@@ -258,7 +258,9 @@ extension PlayerPage {
                          onSwipeLeft: (() -> Void)? = nil, onSwipeRight: (() -> Void)? = nil,
                          onContextMenu: (() -> Void)? = nil, boost: DYBoostControl? = nil,
                          onHorizontalDrag: ((CGFloat, CGFloat) -> Void)? = nil,
-                         onHorizontalDragEnd: ((CGFloat, CGFloat, CGFloat, Bool) -> Void)? = nil) -> PlayerPage {
+                         onHorizontalDragEnd: ((CGFloat, CGFloat, CGFloat, Bool) -> Void)? = nil,
+                         fullscreenLandscape: Bool = false,
+                         onLandscapeSingleTap: (() -> Void)? = nil) -> PlayerPage {
         PlayerPage(id: id, url: url, knownDuration: durationSec, isActive: isActive, bottomInset: bottomInset,
                    resumePosition: resumePosition, preparedPlayer: preparedPlayer, returnPlayer: returnPlayer, onEnded: onEnded,
                    onDoubleTap: onDoubleTap, onSavePosition: onSavePosition, fillWidth: fillWidth,
@@ -269,7 +271,8 @@ extension PlayerPage {
                    navigationSwipes: onSwipeLeft != nil || onSwipeRight != nil || onContextMenu != nil || onHorizontalDrag != nil,
                    onSwipeLeft: onSwipeLeft, onSwipeRight: onSwipeRight,
                    onContextMenu: onContextMenu, boost: boost,
-                   onHorizontalDrag: onHorizontalDrag, onHorizontalDragEnd: onHorizontalDragEnd)
+                   onHorizontalDrag: onHorizontalDrag, onHorizontalDragEnd: onHorizontalDragEnd,
+                   fullscreenLandscape: fullscreenLandscape, onLandscapeSingleTap: onLandscapeSingleTap)
     }
 }
 
@@ -473,6 +476,9 @@ struct PlayerPage: View {
     var boost: DYBoostControl? = nil
     var onHorizontalDrag: ((CGFloat, CGFloat) -> Void)? = nil
     var onHorizontalDragEnd: ((CGFloat, CGFloat, CGFloat, Bool) -> Void)? = nil
+    /// v12 全屏沉浸：隐藏播放器自带进度条，单击改由全屏控制层接管显示 / 隐藏
+    var fullscreenLandscape: Bool = false
+    var onLandscapeSingleTap: (() -> Void)? = nil
     /// 简洁 / 极简 / 概念简洁：隐藏底部进度条，进度改画在模块入口（概念简洁是导航胶囊）外圈
     @AppStorage("douyin_chrome_mode_v1") private var chromeModeRaw = "classic"
     private var progressOnRail: Bool {
@@ -775,7 +781,7 @@ struct PlayerPage: View {
         }
         .overlay(alignment: .bottom) {
             // 沉浸模式平时不画进度条；横滑快进期间临时显示一条只读进度，松手即收
-            if isActive && (!cleanScreen && !progressOnRail || cleanScreen && seeking) {
+            if isActive && !fullscreenLandscape && (!cleanScreen && !progressOnRail || cleanScreen && seeking) {
                 DDClockReader(clock: clock) { cur in
                 progressBar(cur)
                     .allowsHitTesting(!cleanScreen)
@@ -1259,7 +1265,13 @@ struct PlayerPage: View {
 
     private var gestures: some View {
         PlayerGestureView(
-            onSingleTap: { togglePlay() },
+            onSingleTap: {
+                if fullscreenLandscape, let onLandscapeSingleTap {
+                    onLandscapeSingleTap()
+                } else {
+                    togglePlay()
+                }
+            },
             onDoubleTap: { _, _ in onDoubleTap?() },
             onLongPress: { pressing in handleLongPress(pressing) },
             // 下滑：锁住本条视频的 2 倍速（不写设置、不影响下一条）

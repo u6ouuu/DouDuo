@@ -17,6 +17,7 @@ SETTINGS = (SRC / "DYSettingsScreen.swift").read_text()
 EXTRAS = (SRC / "DouyinExtras.swift").read_text()
 PAGER = (SRC / "DYFeedPager.swift").read_text()
 GESTURE = (SRC / "PlayerGestureView.swift").read_text()
+FULLSCREEN = (SRC / "DYFullscreenChrome.swift").read_text()
 FORWARD = (SRC / "DouyinForwardPanel.swift").read_text()
 
 
@@ -82,8 +83,8 @@ class LandscapeMode(unittest.TestCase):
 
     def test_video_landscape_enter_and_exit_controls_exist(self):
         self.assertIn("douyin.video.landscape.enter", FEED)
-        self.assertIn("douyin.video.landscape.exit", FEED)
-        self.assertIn("退出横屏", FEED)
+        self.assertIn("douyin.video.landscape.exit", FULLSCREEN)
+        self.assertIn("退出全屏", FULLSCREEN)
         self.assertIn("横屏观看", FEED)
         self.assertIn("final class DYVideoLandscape", LAND)
 

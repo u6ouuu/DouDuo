@@ -1270,7 +1270,7 @@ struct DYGrid: View {
     var selection: Binding<Set<String>>? = nil
     /// 搜索用：只有用户手指拖动过、且底部进入可视区才翻页（不在列表刚出来时自动拉下一页）
     var loadOnlyOnUserScroll = false
-    private let cols = [GridItem(.adaptive(minimum: 140), spacing: 2)]
+    private let cols = [GridItem(.adaptive(minimum: 140), spacing: 6)]
     @State private var focusVisible = false
     @State private var userScrolled = false
 
@@ -1313,7 +1313,7 @@ struct DYGrid: View {
         GeometryReader { outer in
           ScrollViewReader { proxy in
             ScrollView {
-                LazyVGrid(columns: cols, spacing: 2) {
+                LazyVGrid(columns: cols, spacing: 6) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
                         gridButton(i, a)
                     }
@@ -1378,10 +1378,11 @@ struct DYGrid: View {
                 CachedAsyncImage(url: a.cover.flatMap(URL.init(string:))) { img in img.resizable().scaledToFill() }
                     placeholder: { Color.white.opacity(0.06) }
             }
-            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
                 if a.id == focusID {
-                    Rectangle().strokeBorder(Color.white.opacity(0.9), lineWidth: 2)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.92), lineWidth: 2)
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -2559,6 +2560,7 @@ struct FlowLayout: Layout {
 struct DYMineScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dyMineVisible) private var mineVisible
     @AppStorage(DDChromeMode.key) private var chromeModeRaw = DDChromeMode.classic.rawValue
     let bridge: DouyinBridge
@@ -2688,11 +2690,11 @@ struct DYMineScreen: View {
                     Text("我的").font(.title2.weight(.semibold))
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DYV12Metrics.pagePadding)
                 .frame(height: theme.messages.headerHeight)
                 .accessibilityIdentifier("douyin.mine.title")
             }
-            header.padding(.horizontal, 16).padding(.bottom, 12)
+            header.padding(.horizontal, DYV12Metrics.pagePadding).padding(.bottom, DYV12Metrics.elementSpacing)
             if user != nil {
                 Button { showUpload = true } label: {
                     Label("发布作品", systemImage: "plus.circle.fill")
@@ -2701,24 +2703,34 @@ struct DYMineScreen: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(.pink)
-                .padding(.horizontal, 16).padding(.bottom, 10)
+                .padding(.horizontal, DYV12Metrics.pagePadding).padding(.bottom, DYV12Metrics.elementSpacing)
                 .accessibilityIdentifier("douyin.mine.upload")
             }
 
-            HStack(spacing: 22) {
+            HStack(spacing: 4) {
                 ForEach(DYListKind.allCases) { k in
                     Button { kind = k } label: {
-                        VStack(spacing: 5) {
-                            Text(k.title).font(.subheadline.weight(kind == k ? .bold : .medium))
-                                .foregroundStyle(Color.primary.opacity(kind == k ? 1 : 0.6))
-                            Capsule().fill(Color.primary).frame(width: 18, height: 2.5).opacity(kind == k ? 1 : 0)
-                        }
+                        Text(k.title)
+                            .font(.subheadline.weight(kind == k ? .bold : .medium))
+                            .foregroundStyle(Color.primary.opacity(kind == k ? 1 : 0.58))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background {
+                                if kind == k {
+                                    Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.08))
+                                        .shadow(color: .black.opacity(scheme == .dark ? 0.18 : 0.06), radius: 6, y: 2)
+                                }
+                            }
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("douyin.mine.\(k.rawValue)")
                 }
             }
-            .padding(.bottom, 6)
+            .padding(4)
+            .background(Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.045 : 0.035)))
+            .padding(.horizontal, DYV12Metrics.pagePadding)
+            .padding(.bottom, DYV12Metrics.elementSpacing)
 
             if kind == .collect && !managing {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -2733,13 +2745,13 @@ struct DYMineScreen: View {
                             .accessibilityIdentifier("douyin.mine.collect.\(c.rawValue)")
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DYV12Metrics.pagePadding)
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, 8)
             }
 
             if (kind.supportsBatch && !(kind == .collect && collectSub != .video)) || kind == .history || manageMsg != nil {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     if let manageMsg {
                         Text(manageMsg).font(.caption).foregroundStyle(.orange).lineLimit(2)
                     }
@@ -2763,7 +2775,7 @@ struct DYMineScreen: View {
                             .accessibilityIdentifier("douyin.mine.history.clear")
                     }
                 }
-                .padding(.horizontal, 16).padding(.bottom, 6)
+                .padding(.horizontal, DYV12Metrics.pagePadding).padding(.bottom, 8)
             }
 
             if kind == .collect && collectSub != .video {
@@ -3177,72 +3189,140 @@ struct DYUserHeader: View {
     var onAccounts: (() -> Void)? = nil
     /// 别人的主页：简介直接完整展开，不再折叠 3 行（作品网格跟着自然下移）
     var expandBio = false
+    @Environment(\.colorScheme) private var scheme
+    @State private var appeared = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 14) {
-                CachedAsyncImage(url: user.avatar.flatMap(URL.init(string:))) { img in img.resizable().scaledToFill() }
-                    placeholder: { Color.primary.opacity(0.1) }
-                    .frame(width: 72, height: 72).clipShape(Circle())
-                VStack(alignment: .leading, spacing: 4) {
-                    if let onAccounts {
-                        Button(action: onAccounts) {
-                            HStack(spacing: 8) {
-                                Text(user.name).font(.title3.weight(.bold)).foregroundStyle(Color.primary)
-                                Image(systemName: "arrowtriangle.down.fill")
-                                    .font(.system(size: 8, weight: .bold))
-                                    .foregroundStyle(Color.primary.opacity(0.7))
-                                    .frame(width: 20, height: 20)
-                                    .background(Color.primary.opacity(0.1), in: Circle())
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(user.name)，切换账号")
-                        .accessibilityIdentifier("douyin.mine.accounts")
-                    } else {
-                        Text(user.name).font(.title3.weight(.bold)).foregroundStyle(Color.primary)
-                    }
-                    HStack(spacing: 8) {
-                        if let douyinId = user.douyinId {
-                            Text("抖音号：\(douyinId)")
-                                .font(.caption)
-                                .foregroundStyle(Color.primary.opacity(0.55))
-                                .lineLimit(1)
-                                .accessibilityIdentifier("douyin.user.id")
-                        }
-                        if let ip = user.ip, !ip.isEmpty {
-                            Text(ip).font(.caption).foregroundStyle(Color.primary.opacity(0.55))
-                        }
-                    }
+        VStack(alignment: .leading, spacing: DYV12Metrics.elementSpacing) {
+            HStack(alignment: .center, spacing: DYV12Metrics.elementSpacing) {
+                avatarView
+                    .dyV12Stagger(0, appeared: appeared)
+                VStack(alignment: .leading, spacing: 6) {
+                    nameRow
+                    identityRow
                 }
+                .dyV12Stagger(1, appeared: appeared)
+                Spacer(minLength: 0)
             }
-            HStack(spacing: 20) {
+
+            Divider()
+                .opacity(scheme == .dark ? 0.22 : 0.12)
+                .padding(.horizontal, 2)
+
+            HStack(alignment: .top, spacing: 0) {
                 stat(user.likes, "获赞")
                 statTap(user.following, "关注", onFollowing, "douyin.header.following")
                 statTap(user.followers, "粉丝", onFollowers, "douyin.header.followers")
                 stat(user.works, "作品")
             }
+            .dyV12Stagger(2, appeared: appeared)
+
             if !user.signature.isEmpty {
                 Text(user.signature)
                     .font(.footnote)
-                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .lineSpacing(3)
+                    .foregroundStyle(Color.primary.opacity(0.78))
                     .lineLimit(expandBio ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .dyV12Stagger(3, appeared: appeared)
             }
         }
+        .padding(DYV12Metrics.modulePadding)
+        .dyV12Card()
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear { appeared = true }
     }
-    private func stat(_ n: Int, _ t: String) -> some View {
-        HStack(spacing: 4) {
-            Text(DYFormat.count(n)).font(.subheadline.weight(.bold)).foregroundStyle(Color.primary)
-            Text(t).font(.caption).foregroundStyle(Color.primary.opacity(0.6))
+
+    private var avatarView: some View {
+        CachedAsyncImage(url: user.avatar.flatMap(URL.init(string:))) { img in
+            img.resizable().scaledToFill()
+        }
+        placeholder: { Color.primary.opacity(0.1) }
+        .frame(width: 72, height: 72)
+        .clipShape(Circle())
+        .padding(4)
+        .background(.ultraThinMaterial, in: Circle())
+        .shadow(color: .black.opacity(scheme == .dark ? 0.34 : 0.14), radius: 12, x: 0, y: 6)
+        .shadow(color: .black.opacity(scheme == .dark ? 0.12 : 0.05), radius: 3, x: 0, y: 1)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var nameRow: some View {
+        if let onAccounts {
+            Button(action: onAccounts) {
+                HStack(spacing: 8) {
+                    Text(user.name)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Image(systemName: "arrowtriangle.down.fill")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Color.primary.opacity(0.72))
+                        .frame(width: 22, height: 22)
+                        .background(Color.primary.opacity(0.08), in: Circle())
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(user.name)，切换账号")
+            .accessibilityIdentifier("douyin.mine.accounts")
+        } else {
+            Text(user.name)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
         }
     }
+
+    private var identityRow: some View {
+        HStack(spacing: 6) {
+            if let douyinId = user.douyinId {
+                Text("抖音号：\(douyinId)")
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Color.primary.opacity(0.58))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.primary.opacity(0.055)))
+                    .accessibilityIdentifier("douyin.user.id")
+            }
+            if let ip = user.ip, !ip.isEmpty {
+                Text(ip)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.58))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.primary.opacity(0.055)))
+            }
+        }
+    }
+
+    private func stat(_ n: Int, _ t: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(DYFormat.count(n))
+                .font(.system(size: 18, weight: .bold).monospacedDigit())
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(t)
+                .font(.caption)
+                .foregroundStyle(Color.primary.opacity(0.56))
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
     @ViewBuilder
     private func statTap(_ n: Int, _ t: String, _ act: (() -> Void)?, _ id: String) -> some View {
         if let act {
             Button(action: act) {
-                stat(n, t).contentShape(Rectangle())
+                stat(n, t)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(id)
@@ -3316,7 +3396,7 @@ struct DYAuthorScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("douyin.author.works")
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DYV12Metrics.pagePadding)
         .padding(.top, 8)
         .background(Color.ddBackground)
         .dyEdgeBack(enabled: edgeBackEnabled) { close() }
