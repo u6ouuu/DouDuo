@@ -19,8 +19,18 @@ final class DYLiveOrientation: ObservableObject {
 
     /// 给按钮用的镜像状态。系统的旋转回调不会回头通知 SwiftUI，所以这里自己记。
     @Published private(set) var landscape = false
-    /// 最近一次主动转屏的时间：用来区分「转屏导致的视图重建」和「用户真的离开直播」
+    /// 最近一次主动转屏 / 系统转屏的时间：用来区分「转屏导致的视图重建」和「用户真的离开直播」
     private(set) var lastChangeAt = Date.distantPast
+    private var rotationObserver: NSObjectProtocol?
+
+    private init() {
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        rotationObserver = NotificationCenter.default.addObserver(
+            forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lastChangeAt = Date() }
+        }
+    }
 
     /// 进横屏并锁住
     func enter() { apply(.landscape) }

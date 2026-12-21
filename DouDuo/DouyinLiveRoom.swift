@@ -1728,6 +1728,11 @@ struct DYLiveFeed: View {
     /// 键盘弹出期间锁住换台。收起后再接受竖滑。
     private var keyboardLocksPaging: Bool { inputFocused || keyboardOverlap > 1 }
 
+    /// 转屏后短暂保护窗：SwiftUI 重排页面时别把瞬时消失/残余位移当成离开直播。
+    private var recentlyRotated: Bool {
+        Date().timeIntervalSince(DYLiveOrientation.shared.lastChangeAt) < 1.2
+    }
+
     var body: some View {
         GeometryReader { geo in
             let viewport = geo.frame(in: .global)
@@ -1848,9 +1853,6 @@ struct DYLiveFeed: View {
         // 直播页嵌在分页容器里，statusBarHidden 挂这里传不到窗口，改由根视图按 DDStatusBarPolicy 藏
         .onChange(of: active && model.entered, initial: true) { _, hide in DDStatusBarPolicy.shared.liveRoom = hide }
         .onDisappear { DDStatusBarPolicy.shared.liveRoom = false }
-        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
-            rotationAt = Date()
-        }
         .onLiveHingeChange { status in
             hingeStatus = status
             if status == .closed || status == .partiallyOpen { manualSplit = false }
@@ -2734,8 +2736,6 @@ private struct DYLiveRoomPage: View {
     @State private var chromeHidden = false
     /// 每次交互自增，用来重启空闲计时（旧 Task 由 .task(id:) 自动取消）。
     @State private var chromeIdleToken = 0
-    /// 最近一次系统转屏时间：转屏瞬间的拖动/消失不能当成「右滑退出直播」
-    @State private var rotationAt = Date.distantPast
     /// 单击隐藏控件延迟一拍执行，避免和双击点赞抢事件
     @State private var pendingTapHide: DispatchWorkItem?
     @State private var lastDoubleTapAt = Date.distantPast
@@ -2795,9 +2795,6 @@ private struct DYLiveRoomPage: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: work)
     }
 
-    private var recentlyRotated: Bool {
-        Date().timeIntervalSince(max(rotationAt, orientation.lastChangeAt)) < 1.2
-    }
 
     var body: some View {
         GeometryReader { geo in
