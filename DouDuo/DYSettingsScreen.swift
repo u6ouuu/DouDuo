@@ -10,7 +10,7 @@ enum DYDoubleTapOption {
 
 /// 本仓库（iOS 17 适配版）的版本标识：版本号沿用上游 3.1.0 (159) 不动，「关于」里用单独的适配版本区分。
 enum DDAdaptation {
-    static let release = "v10"
+    static let release = "v11"
     static let repo = "u6ouuu/DouDuo"
     static let upstreamRepo = "81199000/DouDuo"
     static var repoURL: URL { URL(string: "https://github.com/\(repo)")! }
@@ -27,6 +27,7 @@ enum DDAdaptation {
     v8  更多菜单改为抖音新版底部毛玻璃分组卡片，常用项前排；去掉「···」圆钮改长按屏幕中间呼出（两侧长按仍 2 倍速）；短文案自动展开、展开后信息块整体落在视频下方不遮挡；弹幕位置新增「自定义」可拖动；修复横屏 / 竖屏全屏视频显示不完整（裁切超过 6% 自动改为完整显示）；进度条时间两端对齐、顶栏与内容左右对齐
     v9  设置新增「顶栏布局」，可自定义顶栏按钮的显示与顺序；所有返回键统一移到左上角圆形按钮；全应用菜单、弹窗、卡片圆角与图标线条风格统一；更多菜单图标重新绘制更协调
     v10 新增 iOS 18 深色图标（顶部 #313131 → 底部 #141414 线性渐变，图案不变，可用于 Homescreen18）；更多菜单版面收紧、倍速档位单行不折行、左上角倍速角标按文字收紧；顶栏 / 文案 / 进度条时间 / 搜索页左右边距统一对齐；作者主页支持下拉或点空白直接关闭，打开作品返回更顺；直播横屏点画面空白即可切换显示 / 隐藏控件，横转竖保持直播间不退出
+    v11 视频文案自动展开重做并做成「设置 → 视频文案」开关 + 判断方式（智能避让 / 按点赞位置 / 仅视频下方留白）+ 最长行数上限，全屏视频不挡画面、手动展开保持原生完整高度不裁切；评论输入栏改为相册 / 表情 / 发送靠右的抖音同款布局，保留输入 @ 的好友面板；视频页新增独立「横屏观看」按钮，全屏横屏左上角可「退出横屏」，原整机锁定横屏移入设置并命名「全局横屏」；长按两侧 2 倍速区域收窄，优化上下滑动响应；作者主页简介直接完整展开，我的 / 作者主页显示抖音号；设置页视觉重构，更多 / 分享 / 视频设置菜单统一深色玻璃卡片风格
     """
 }
 
@@ -75,13 +76,37 @@ struct DYSettingsScreen: View {
     @AppStorage(DYVideoQuality.wifiKey) private var wifiQuality = DYVideoQuality.auto.rawValue
     @AppStorage(DYVideoQuality.cellularKey) private var cellularQuality = DYVideoQuality.auto.rawValue
     @State private var cacheBytes: Int64?
-    @State private var feedback = FCFeedbackStore.shared
-    @ObservedObject private var notices = ODNoticeStore.shared
+    @AppStorage(DYOrientationLock.key) private var orientationLock = DYOrientationLock.auto.rawValue
+    @AppStorage(DYCaptionAutoExpand.enabledKey) private var captionAutoExpand = true
+    @AppStorage(DYCaptionAutoExpand.modeKey) private var captionAutoExpandMode = DYCaptionAutoExpand.Mode.smart.rawValue
+    @AppStorage(DYCaptionAutoExpand.maxLinesKey) private var captionAutoExpandMaxLines = 0
 
     private var accent: Color { theme.accent.color(for: scheme) }
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    HStack(spacing: 14) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(LinearGradient(colors: [Color(red: 1, green: 0.18, blue: 0.33), Color(red: 0.98, green: 0.36, blue: 0.48)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                            Image(systemName: "play.rectangle.fill")
+                                .font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
+                        }
+                        .frame(width: 52, height: 52)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("抖多").font(.title3.weight(.bold)).foregroundStyle(Color.primary)
+                            Text("v\(DDUpdateChecker.currentVersion) · iOS 17 适配 \(DDAdaptation.release)")
+                                .font(.caption).foregroundStyle(Color.ddSecondaryLabel)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                }
+
                 Section {
                     DDSettingRow(icon: "circle.lefthalf.filled", tint: DDSettingTint.gray, title: "外观") {
                         Picker("外观", selection: $appearance) {
@@ -114,6 +139,20 @@ struct DYSettingsScreen: View {
                                      subtitle: "自定义顶栏按钮的显示与顺序") { EmptyView() }
                     }
                     .accessibilityIdentifier("settings.topBarLayout")
+                    DDSettingRow(icon: "rectangle.landscape.rotate", tint: DDSettingTint.gray, title: "全局横屏",
+                                 subtitle: orientationLock == DYOrientationLock.landscape.rawValue
+                                    ? "整个软件界面固定横屏；视频页里的「横屏观看」只横当前视频"
+                                    : "关闭时跟随设备自动横竖屏") {
+                        Toggle("全局横屏", isOn: Binding(
+                            get: { orientationLock == DYOrientationLock.landscape.rawValue },
+                            set: { on in
+                                orientationLock = on ? DYOrientationLock.landscape.rawValue : DYOrientationLock.auto.rawValue
+                                DYOrientationLock.set(on ? .landscape : .auto)
+                            }))
+                            .labelsHidden()
+                            .tint(Color(uiColor: .systemGreen))
+                            .accessibilityIdentifier("settings.globalLandscape")
+                    }
                 } header: { Text("界面") }
 
                 if DDChromeMode.isConceptRail(chromeMode) {
@@ -215,6 +254,43 @@ struct DYSettingsScreen: View {
                             .accessibilityIdentifier("settings.autoPip")
                     }
                 } header: { Text("播放") }
+
+                Section {
+                    DDSettingRow(icon: "text.alignleft", tint: DDSettingTint.blue, title: "自动展开文案",
+                                 subtitle: captionAutoExpand ? "推荐页短文案直接显示全文，不用再点「展开」" : "文案默认折叠两行，需要时手动点「展开」") {
+                        Toggle("自动展开文案", isOn: $captionAutoExpand)
+                            .labelsHidden()
+                            .tint(Color(uiColor: .systemGreen))
+                            .accessibilityIdentifier("settings.captionAutoExpand")
+                    }
+                    if captionAutoExpand {
+                        DDSettingRow(icon: "slider.horizontal.3", tint: DDSettingTint.blue, title: "判断方式",
+                                     subtitle: (DYCaptionAutoExpand.Mode(rawValue: captionAutoExpandMode) ?? .smart).title) {
+                            Picker("判断方式", selection: $captionAutoExpandMode) {
+                                ForEach(DYCaptionAutoExpand.Mode.allCases) { mode in
+                                    Text(mode.title).tag(mode.rawValue)
+                                }
+                            }
+                            .labelsHidden()
+                            .accessibilityIdentifier("settings.captionAutoExpand.mode")
+                        }
+                        DDSettingRow(icon: "text.line.last.and.arrowtriangle.forward", tint: DDSettingTint.blue, title: "自动展开上限",
+                                     subtitle: DYCaptionAutoExpand.maxLineOptions.first(where: { $0.value == captionAutoExpandMaxLines })?.title ?? "不限行数") {
+                            Picker("自动展开上限", selection: $captionAutoExpandMaxLines) {
+                                ForEach(DYCaptionAutoExpand.maxLineOptions, id: \.value) { option in
+                                    Text(option.title).tag(option.value)
+                                }
+                            }
+                            .labelsHidden()
+                            .accessibilityIdentifier("settings.captionAutoExpand.maxLines")
+                        }
+                    }
+                } header: { Text("视频文案") } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text((DYCaptionAutoExpand.Mode(rawValue: captionAutoExpandMode) ?? .smart).detail)
+                        Text("「智能避让」会同时参考右侧点赞按钮位置和视频画面下方的真实留白；全屏 / 铺满视频不会被自动展开的文案盖住。手动点「展开」始终显示原生完整高度，不会裁切。")
+                    }
+                }
 
                 Section {
                     DDSettingRow(icon: "text.bubble.fill", tint: DDSettingTint.orange, title: "显示弹幕") {
@@ -366,35 +442,6 @@ struct DYSettingsScreen: View {
                 } header: { Text("存储") }
 
                 Section {
-                    NavigationLink { FCFeedbackScreen() } label: {
-                        DDSettingRow(icon: "exclamationmark.bubble.fill", tint: DDSettingTint.blue, title: "问题反馈", subtitle: "遇到 Bug 或有建议，告诉开发者") { EmptyView() }
-                    }
-                    .accessibilityIdentifier("settings.feedback")
-                    NavigationLink { FCMyFeedbackScreen() } label: {
-                        DDSettingRow(icon: "tray.full.fill", tint: DDSettingTint.blue, title: "我的反馈",
-                                     subtitle: feedback.unreadCount > 0 ? "有 \(feedback.unreadCount) 条新进度" : nil) {
-                            if feedback.unreadCount > 0 {
-                                Text("\(feedback.unreadCount)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(.white)
-                                    .frame(minWidth: 20, minHeight: 20).background(accent, in: Capsule())
-                            } else if feedback.records.count > 0 {
-                                Text("\(feedback.records.count)").font(.subheadline.monospacedDigit()).foregroundStyle(Color.ddSecondaryLabel)
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("settings.myFeedback")
-                    NavigationLink { ODNoticesScreen(accent: accent) } label: {
-                        DDSettingRow(icon: "bell.badge.fill", tint: DDSettingTint.blue, title: "通知",
-                                     subtitle: notices.unread > 0 ? "有 \(notices.unread) 条新通知" : "新功能、使用教程") {
-                            if notices.unread > 0 {
-                                Text("\(notices.unread)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(.white)
-                                    .frame(minWidth: 20, minHeight: 20).background(Color.red, in: Capsule())
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("settings.notices")
-                } header: { Text("反馈与通知") }
-
-                Section {
                     NavigationLink {
                         DDAboutScreen()
                     } label: {
@@ -407,8 +454,9 @@ struct DYSettingsScreen: View {
                 } header: { Text("关于") }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(18)
             .scrollContentBackground(.hidden)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(DDSettingBackdrop())
             // 苹果设置同款：菜单当前值灰色，开关绿色
             .tint(.secondary)
             .navigationTitle("设置")
@@ -426,6 +474,23 @@ struct DYSettingsScreen: View {
     private func loadCacheSize() async {
         guard let u = try? await DYStorageFiles.shared.scan() else { return }
         cacheBytes = [.video, .offline, .images, .web].reduce(Int64(0)) { $0 + (u.categories[$1] ?? 0) }
+    }
+}
+
+/// v11 设置页背景：深邃渐变 + 顶部一点暖光，分组卡片保持系统 insetGrouped 的圆角
+private struct DDSettingBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemGroupedBackground)
+            LinearGradient(colors: scheme == .dark
+                           ? [Color(red: 0.10, green: 0.09, blue: 0.13), Color(red: 0.04, green: 0.04, blue: 0.055), Color(red: 0.02, green: 0.02, blue: 0.03)]
+                           : [Color(red: 0.96, green: 0.97, blue: 1.0), Color(red: 0.95, green: 0.95, blue: 0.97)],
+                           startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [Color(red: 1, green: 0.17, blue: 0.33).opacity(scheme == .dark ? 0.12 : 0.06), .clear],
+                           center: .topTrailing, startRadius: 10, endRadius: 420)
+        }
+        .ignoresSafeArea()
     }
 }
 

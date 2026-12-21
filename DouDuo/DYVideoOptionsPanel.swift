@@ -128,7 +128,8 @@ struct DYVideoOptionsPanel: View {
             .accessibilityIdentifier("douyin.options.list")
         }
         .font(.subheadline)
-        .foregroundStyle(.primary)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .tint(theme.accent.color(for: scheme))
         .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
@@ -142,9 +143,10 @@ struct DYVideoOptionsPanel: View {
                 Image(systemName: icon).font(.title3)
                 Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(selected ? theme.accent.color(for: scheme) : Color.white.opacity(0.92))
             .frame(maxWidth: .infinity, minHeight: 64)
-            .background(.black.opacity(selected ? 0.30 : 0.12), in: RoundedRectangle(cornerRadius: 18))
+            .background(Color.white.opacity(selected ? 0.16 : 0.07), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(selected ? theme.accent.color(for: scheme).opacity(0.35) : Color.white.opacity(0.06), lineWidth: 1))
             .padding(.horizontal, 3)
             .contentShape(Rectangle())
         }
@@ -156,6 +158,6 @@ struct DYVideoOptionsPanel: View {
 
 private extension View {
     func optionGroup() -> some View {
-        background(.black.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
+        background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 20))
     }
 }

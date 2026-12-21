@@ -4,8 +4,6 @@ struct DYFeedPager<Page: View>: View {
     let items: [DYAweme]
     @Binding var currentID: String?
     @Binding var scrollID: String?
-    @Binding var userScrolling: Bool
-    @Binding var scrollEndTask: Task<Void, Never>?
     var pageAxes: Axis.Set = .vertical
     /// 第二个参数 = 这一条是不是当前条，用分页器自己读到的 currentID 算。
     @ViewBuilder let page: (DYAweme, Bool) -> Page
@@ -14,6 +12,8 @@ struct DYFeedPager<Page: View>: View {
     @State private var shiftTask: Task<Void, Never>?
     @State private var jumpToken = 0
     @State private var scrollMoving = false
+    @State private var userScrolling = false
+    @State private var scrollEndTask: Task<Void, Never>?
     @State private var hideTask: Task<Void, Never>?
     static var shiftDelay: TimeInterval { 0.3 }
 

@@ -51,7 +51,9 @@ class TikTokConceptMode(unittest.TestCase):
         # 日期行缩小、展开紧跟标题、不放音乐行
         # 所有模式的标题统一：日期行缩小、「展开」紧跟标题、不放音乐行
         self.assertEqual(FEED.count(".font(.system(size: DYTikTokBar.metadata))"), 2)
-        self.assertEqual(FEED.count("inlineToggle: true"), 2)
+        # v11：默认信息区改用 DYAdaptiveCaption（支持设置里自动展开 / 不挡视频），经典页仍用 inlineToggle 展开标题。
+        self.assertEqual(FEED.count("inlineToggle: true"), 1)
+        self.assertIn("DYAdaptiveCaption(", FEED)
         self.assertNotIn("DYClassicExpandableTitle(", FEED)
         self.assertNotIn('systemImage: "music.note"', FEED)
         self.assertIn("if canExpand, !expanded { toggleButton }", title)
@@ -72,7 +74,7 @@ class TikTokConceptMode(unittest.TestCase):
         group = settings.split('if DDChromeMode.isConceptRail(chromeMode) {', 1)[1].split('header: { Text("胶囊") }')[0]
         self.assertIn('settings.navTint', group)
         self.assertIn('settings.navSlots', group)
-        duo = group.split('if DYDuoMetrics.isDuoHardware {')[1]
+        duo = group.split('if DYDuoMetrics.isDuoHardware')[1]
         for key in ('settings.duoAlignInner', 'settings.duoAlignOuter'):
             self.assertIn(key, duo)
         self.assertLess(settings.index('douyin.danmaku.opacity'), settings.index('settings.danmakuEntry'))

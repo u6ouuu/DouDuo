@@ -239,12 +239,7 @@ enum DYMedia {
         h["Referer"] = "https://live.douyin.com/"
         return h
     }
-    /// 直播 HLS：CDN 认 live.douyin.com 的 Referer，不带会 403（表现为一直转圈/黑屏）
-    static func liveAsset(_ url: URL) -> AVURLAsset {
-        var h = headers
-        h["Referer"] = "https://live.douyin.com/"
-        return AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": h])
-    }
+    /// 直播 HLS 走 VLC，不使用 AVURLAsset；直播 Referer 由 VLCPlayerBridge 单独设置。
 }
 
 extension PlayerPage {

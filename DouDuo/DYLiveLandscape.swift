@@ -70,8 +70,68 @@ final class DYLiveOrientation: ObservableObject {
     }
 }
 
-/// 「更多」里的横屏锁：竖屏时点一下转成横屏并锁住；解锁回到跟系统自动横竖屏。记在本机，下次打开照旧。
-/// （横屏时导航胶囊收起，锁定入口只在竖屏的「更多」里；横屏锁住时右下角常驻一颗解锁按钮）
+/// 视频页独立的「横屏观看」：只把当前视频切成全屏横屏观看，左上角一颗「退出横屏」。
+/// 不落盘，离开视频页 / 退出全屏即恢复竖屏；与设置里的「全局横屏」互不混淆。
+@MainActor
+final class DYVideoLandscape: ObservableObject {
+    static let shared = DYVideoLandscape()
+
+    private(set) nonisolated(unsafe) static var lock: UIInterfaceOrientationMask?
+    @Published private(set) var active = false
+    private(set) var lastChangeAt = Date.distantPast
+    private var exitTask: DispatchWorkItem?
+
+    private init() {}
+
+    func enter() {
+        guard !active else { return }
+        // 全局横屏已经锁着时，整个 App 本来就是横的：直接进入全屏观看状态，不再重复转屏
+        active = true
+        lastChangeAt = Date()
+        exitTask?.cancel()
+        if DYOrientationLock.current == .landscape || DYLiveOrientation.lock == .landscape { return }
+        Self.lock = .landscape
+        apply(.landscape)
+    }
+
+    func exit() {
+        guard active || Self.lock != nil else { return }
+        active = false
+        lastChangeAt = Date()
+        exitTask?.cancel()
+        guard DYLiveOrientation.lock == nil else { Self.lock = nil; return }
+        if DYOrientationLock.current == .landscape { Self.lock = nil; return }
+        Self.lock = nil
+        apply(.portrait)
+    }
+
+    /// 离开推荐页 / 强制清理时调用（不弹提示）
+    func reset() {
+        exitTask?.cancel()
+        guard active || Self.lock != nil else { return }
+        active = false
+        Self.lock = nil
+        if DYLiveOrientation.lock == nil, DYOrientationLock.current != .landscape {
+            apply(.portrait)
+        }
+    }
+
+    private func apply(_ mask: UIInterfaceOrientationMask) {
+        guard let scene = DYLiveOrientation.keyScene else { return }
+        // 延后一拍：避免在按钮事务 / 长按菜单收起的同时同步转屏
+        DispatchQueue.main.async {
+            scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
+                DYLiveModel.log("DDVIDEO_ROTATE fail \(error.localizedDescription)")
+            }
+            DYLiveModel.log("DDVIDEO_ROTATE mask=\(mask.rawValue)")
+        }
+    }
+}
+
+/// 全局横屏：整个 App 界面固定横屏，入口在「设置 → 界面与播放」。
+/// 记在本机，下次打开照旧。与视频页单独的「横屏观看」（DYVideoLandscape）区分：
+/// 全局横屏会连设置 / 消息 / 我的一起横过来；「横屏观看」只把当前视频切成全屏横屏，左上角可退出。
 /// 直播间自己的横竖屏按钮（DYLiveOrientation.lock）优先；离开直播间交还系统时回到这里的设定。
 enum DYOrientationLock: String, CaseIterable, Identifiable {
     case auto, landscape
@@ -93,25 +153,26 @@ enum DYOrientationLock: String, CaseIterable, Identifiable {
     var next: Self { self == .auto ? .landscape : .auto }
     /// 提示语（切换后弹出）
     var title: String {
-        switch self { case .auto: "已解锁 · 自动横竖屏"; case .landscape: "已锁定横屏" }
+        switch self { case .auto: "已关闭全局横屏"; case .landscape: "已开启全局横屏" }
     }
-    /// 图标格下面的字：开关式，亮起 = 锁着
-    var shortTitle: String { "锁横屏" }
+    /// 设置里的开关文案
+    var shortTitle: String { "全局横屏" }
     var icon: String {
-        switch self { case .auto: "rotate.right"; case .landscape: "lock.rotation" }
+        switch self { case .auto: "rectangle.landscape.rotate"; case .landscape: "rectangle.landscape.rotate" }
     }
 
     /// 存下并立即转过去，弹一句提示
     @MainActor static func set(_ value: Self) {
         UserDefaults.standard.set(value.rawValue, forKey: key)
-        apply()
         DYActionHUD.show(value.title, icon: value.icon)
         DYLiveModel.log("DDORIENT lock=\(value.rawValue)")
+        // 稍等开关 / 设置页动画走完再转屏：避免在 SwiftUI 事务中同步改方向导致卡死
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { apply() }
     }
 
     /// 让系统重新询问支持的方向，再按设定请求旋转。直播间锁着方向时由直播间说了算，这里不动。
     @MainActor static func apply() {
-        guard DYLiveOrientation.lock == nil, let scene = DYLiveOrientation.keyScene else { return }
+        guard DYLiveOrientation.lock == nil, DYVideoLandscape.lock == nil, let scene = DYLiveOrientation.keyScene else { return }
         scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
         // 解锁时转回手机实际朝向（锁横屏时竖着拿，解锁就该回竖屏，不能停在横屏等下一次转动）
         let target = current.mask ?? physicalMask ?? systemDefault
@@ -133,18 +194,7 @@ enum DYOrientationLock: String, CaseIterable, Identifiable {
     }
 }
 
-/// 列表式「更多」菜单（默认 / 简洁 / 极简 / 经典）里的锁定横屏开关
-struct DYOrientationLockMenu: View {
-    @AppStorage(DYOrientationLock.key) private var raw = DYOrientationLock.auto.rawValue
-    private var lock: DYOrientationLock { DYOrientationLock(rawValue: raw) ?? .auto }
 
-    var body: some View {
-        Toggle(isOn: Binding(get: { lock == .landscape }, set: { DYOrientationLock.set($0 ? .landscape : .auto) })) {
-            Label("锁定横屏", systemImage: "lock.rotation")
-        }
-        .accessibilityIdentifier(DYOrientationLock.moreIdentifier)
-    }
-}
 
 /// 直播间画面右侧居中贴边的横屏 / 竖屏切换。
 /// 按钮本身不决定位置，由直播页按 video 矩形的右边缘和垂直中点摆放，

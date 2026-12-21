@@ -104,11 +104,11 @@ struct DYClassicNativeForwardPanel: View {
                                 image.resizable().scaledToFill()
                             } placeholder: {
                                 Circle()
-                                    .fill(Color(uiColor: .tertiarySystemFill))
+                                    .fill(Color.white.opacity(0.09))
                                     .overlay {
                                         Image(systemName: contact.kind == 2 ? "person.2.fill" : "person.fill")
                                             .font(.title2)
-                                            .foregroundStyle(.themeTextSecondary)
+                                            .foregroundStyle(.white.opacity(0.58))
                                     }
                             }
                             .frame(width: avatarSize, height: avatarSize)
@@ -126,6 +126,7 @@ struct DYClassicNativeForwardPanel: View {
 
                             Text(contact.name)
                                 .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.92))
                                 .lineLimit(2)
                                 .multilineTextAlignment(.center)
                                 .truncationMode(.tail)
@@ -145,15 +146,16 @@ struct DYClassicNativeForwardPanel: View {
                     Button(action: onMore) {
                         VStack(spacing: WuWeiDesign.Spacing.sm) {
                             Circle()
-                                .fill(Color(uiColor: .tertiarySystemFill))
+                                .fill(Color.white.opacity(0.09))
                                 .overlay {
                                     Image(systemName: "ellipsis")
                                         .font(.title2.weight(.semibold))
-                                        .foregroundStyle(.themeTextSecondary)
+                                        .foregroundStyle(.white.opacity(0.58))
                                 }
                                 .frame(width: avatarSize, height: avatarSize)
                             Text("更多")
                                 .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.92))
                                 .frame(maxWidth: .infinity)
                         }
                         .frame(width: itemWidth)
@@ -177,7 +179,7 @@ struct DYClassicNativeForwardPanel: View {
             }
             Text(statusText)
                 .font(.subheadline)
-                .foregroundStyle(.themeTextSecondary)
+                .foregroundStyle(.white.opacity(0.58))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, WuWeiDesign.Spacing.sm)
@@ -202,6 +204,7 @@ struct DYClassicNativeForwardPanel: View {
                                 .accessibilityHidden(true)
                             Text(action.title)
                                 .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.92))
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -281,7 +284,8 @@ struct DYUpstreamNativeForwardPanel: View {
             }
         }
         .padding(.bottom, inset * 2)
-        .foregroundStyle(.themeTextPrimary)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .modifier(DYForwardPanelChrome(bare: bare, radius: inset * 2))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("douyin.forward.panel")
@@ -297,7 +301,7 @@ struct DYUpstreamNativeForwardPanel: View {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
                     .frame(width: inset * 2, height: inset * 2)
-                    .background(Color(uiColor: .tertiarySystemFill), in: Circle())
+                    .background(Color.white.opacity(0.10), in: Circle())
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -414,8 +418,9 @@ struct DYUpstreamNativeForwardPanel: View {
                         VStack(spacing: WuWeiDesign.Spacing.md) {
                             Image(systemName: action.symbol)
                                 .font(.title2.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.92))
                                 .frame(width: avatarSize, height: avatarSize)
-                                .background(Color(uiColor: .systemBackground), in: Circle())
+                                .background(Color.white.opacity(0.09), in: Circle())
                                 .accessibilityHidden(true)
                             Text(action.title)
                                 .font(.subheadline)
@@ -446,9 +451,11 @@ private struct DYForwardPanelChrome: ViewModifier {
             content
         } else {
             content
-                .background(Color(uiColor: .secondarySystemBackground),
+                .background(Color(red: 0.10, green: 0.10, blue: 0.115).opacity(0.97),
                             in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .themeShadow(.floatingPanel)
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.38), radius: 26, x: 0, y: 12)
         }
     }
 }

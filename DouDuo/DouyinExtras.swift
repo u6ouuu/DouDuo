@@ -37,8 +37,18 @@ struct DYUser: Decodable, Equatable {
     let likes: Int
     let works: Int
     let ip: String?
+    /// 抖音号：优先用户自定义的 unique_id；没设置时用 short_id（纯数字）
+    var uniqueId: String? = nil
+    var shortId: String? = nil
     /// 仅「我的」页使用。作者页不读取，避免把别人的封面画进当前资料卡。
     let cover: String?
+
+    var douyinId: String? {
+        let u = (uniqueId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !u.isEmpty { return u }
+        let s = (shortId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return s.isEmpty ? nil : s
+    }
 }
 
 /// 评论表情（抖音官方表情包）
@@ -695,6 +705,7 @@ extension DouyinBridge {
     const umap = u => u ? ({ name: u.nickname || '', avatar: first(u.avatar_larger) || first(u.avatar_thumb), signature: u.signature || '',
       secUid: u.sec_uid || '', uid: u.uid ? String(u.uid) : '', followers: u.follower_count || u.mplatform_followers_count || 0, following: u.following_count || 0,
       likes: u.total_favorited || 0, works: u.aweme_count || 0, ip: u.ip_location || null,
+      uniqueId: u.unique_id || '', shortId: u.short_id ? String(u.short_id) : '',
       cover: coverOf(u.cover_url) || coverOf(u.white_cover_url) }) : null;
     """#
 
@@ -1525,8 +1536,6 @@ struct DYListPlayer: View {
     let offlineLibrary: Bool
     @State private var networkIsOffline = false
     @State private var failedOfflineVideos: Set<String> = []
-    @State private var userScrolling = false
-    @State private var scrollEndTask: Task<Void, Never>?
 
     init(bridge: DouyinBridge, title: String, items: [DYAweme], start: Int,
          loadMore: (() async -> [DYAweme])? = nil, onAuthor: @escaping (DYAweme) -> Void,
@@ -1638,7 +1647,6 @@ struct DYListPlayer: View {
             playback.applyExternalLikeChange(change)
         }
         .onDisappear {
-            scrollEndTask?.cancel()
             preloader.clear()
             if hardStopOnDismiss {
                 // 关掉分享视频：播放器拆掉的同时，把音频引擎和会话一并停掉，
@@ -1668,8 +1676,7 @@ struct DYListPlayer: View {
     @ViewBuilder private func pager(_ insets: EdgeInsets) -> some View {
         @Bindable var playback = playback
         if offlineLibrary {
-            DYFeedPager(items: playback.items, currentID: $playback.currentID, scrollID: $scrollPos,
-                        userScrolling: $userScrolling, scrollEndTask: $scrollEndTask) { item, _ in
+            DYFeedPager(items: playback.items, currentID: $playback.currentID, scrollID: $scrollPos) { item, _ in
                 page(item, insets: insets)
             }
             .accessibilityElement(children: .contain)
@@ -2609,13 +2616,6 @@ struct DYMineScreen: View {
                     if !embedded && !DDChromeMode.isClassic(chromeModeRaw) {
                         ToolbarItem(placement: .navigation) { Button("返回", systemImage: "chevron.backward") { dismiss() } }
                     }
-                    // 嵌在信息页（简洁 / 极简）时「账号」在右侧栏，顶栏不放，免得跟返回键挤在一起
-                    if !embedded {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("账号", systemImage: "person.2.circle") { showAccounts = true }
-                                .accessibilityIdentifier("douyin.mine.accounts.toolbar")
-                        }
-                    }
                 }
         }
         .onReceive(NotificationCenter.default.publisher(for: .dyOpenAccounts)) { _ in if embedded { showAccounts = true } }
@@ -3175,6 +3175,8 @@ struct DYUserHeader: View {
     var onFollowers: (() -> Void)? = nil
     /// 自己的主页：名字旁加倒三角，点开账号管理（同官方 App）
     var onAccounts: (() -> Void)? = nil
+    /// 别人的主页：简介直接完整展开，不再折叠 3 行（作品网格跟着自然下移）
+    var expandBio = false
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
@@ -3200,8 +3202,17 @@ struct DYUserHeader: View {
                     } else {
                         Text(user.name).font(.title3.weight(.bold)).foregroundStyle(Color.primary)
                     }
-                    if let ip = user.ip, !ip.isEmpty {
-                        Text(ip).font(.caption).foregroundStyle(Color.primary.opacity(0.55))
+                    HStack(spacing: 8) {
+                        if let douyinId = user.douyinId {
+                            Text("抖音号：\(douyinId)")
+                                .font(.caption)
+                                .foregroundStyle(Color.primary.opacity(0.55))
+                                .lineLimit(1)
+                                .accessibilityIdentifier("douyin.user.id")
+                        }
+                        if let ip = user.ip, !ip.isEmpty {
+                            Text(ip).font(.caption).foregroundStyle(Color.primary.opacity(0.55))
+                        }
                     }
                 }
             }
@@ -3212,7 +3223,11 @@ struct DYUserHeader: View {
                 stat(user.works, "作品")
             }
             if !user.signature.isEmpty {
-                Text(user.signature).font(.footnote).foregroundStyle(Color.primary.opacity(0.75)).lineLimit(3)
+                Text(user.signature)
+                    .font(.footnote)
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .lineLimit(expandBio ? nil : 3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -3273,7 +3288,7 @@ struct DYAuthorScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let u = user {
-                DYUserHeader(user: u)
+                DYUserHeader(user: u, expandBio: true)
             } else if let err {
                 Text(err).foregroundStyle(Color.primary.opacity(0.7)).font(.footnote)
             } else {

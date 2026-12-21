@@ -211,3 +211,18 @@ python3 scripts/package_unsigned.py build/DouDuo.xcarchive/Products/Applications
    - 横屏画面单击空白处：控件显示时立即隐藏，隐藏时立即显示，单击延迟 0.32 秒执行以避开双击点赞；5 秒无操作自动隐藏保留。
    - 旋转 / 退出横屏时记录时间窗，忽略转屏瞬间的残余拖动和 `onDisappear` 拆页，不再把「退出横屏」误判成右滑退出直播或停播，转回竖屏仍留在当前直播间。
 6. **关于页与文档**：`DDAdaptation.release` 改为 `v10`，更新记录追加 v10；README 顶部适配更新记录同步；产物文件名以 `-v10` 区分。
+
+## 十五、v11 文案自动展开设置、评论输入栏、横屏观看与视觉统一
+
+1. **视频文案自动展开重做**（`DouyinExpandableTitle.swift` → `DYCaptionAutoExpand` / `DYAdaptiveCaption`，`DouyinFeedView.swift` → `DYUpstreamVideoPage.info`）：
+   - 不再按字数拍脑袋，也不再把展开文案塞进内部 ScrollView 裁切；自动展开只在整段文案完整放得下时生效，手动展开始终按原生完整高度显示。
+   - 设置 → 视频文案：开关 + 判断方式（智能避让 / 按点赞位置 / 仅视频下方留白）+ 最长行数上限（3 / 4 / 5 行 / 不限）。默认「智能避让」同时受右侧点赞按钮顶部与视频画面下方真实留白限制，全屏 / 铺满视频不会被自动展开文案遮住。
+   - 信息区实时测量头像 / 昵称 / 日期头部高度；右侧点赞位置按圆钮列真实高度计算（3 颗 / 4 颗自适应）。
+2. **评论输入栏抖音化**（`DouyinFeedView.swift` → `DYCommentPanel`）：输入框占左，相册 / 表情 / 发送按钮靠右，聚焦或输入内容后显示胶囊「发送」；只保留相册与表情功能键，输入 `@` 触发最近好友面板的逻辑不变；键盘回车可直接发送。
+3. **横屏体验拆分与修复**（`DYLiveLandscape.swift` → `DYVideoLandscape`、`DYOrientationLock`；`DouyinFeedView.swift`）：
+   - 视频页右上新增独立「横屏观看」按钮，直接把当前视频切全屏横屏并隐藏信息 / 按钮列 / 顶栏 / 底栏，左上角显示「退出横屏」；离开页面、切换页签或滑到别条时自动恢复。
+   - 原整机锁横屏从长按菜单移入「设置 → 界面 → 全局横屏」，提示语改为「已开启 / 已关闭全局横屏」，与视频页的「横屏观看」区分；转屏改为延迟到下一轮动画后执行，避免在菜单 / 开关事务中同步转屏卡死。
+4. **手势与滑动优化**（`PlayerGestureView.swift`、`DYFeedPager.swift`）：两侧长按 2 倍速命中区由左右各 30% 收窄到各 16%（中间 68% 呼出菜单）；识别器不再延迟 / 取消触摸；分页器的 `userScrolling` / `scrollEndTask` 收进分页器内部，滑动开始 / 结束不再触发整页重绘。
+5. **资料与关注角标**（`DouyinExtras.swift` → `DYUser` / `DYUserHeader` / `DYAuthorScreen` / `DYMineScreen`）：API 映射新增 `unique_id` / `short_id`，我的与作者主页显示「抖音号：」；作者主页简介直接完整展开，作品网格顺着下移；我的主页顶栏右侧重复的「账号」入口移除，保留头像旁切换账号；推荐页已关注作者头像不再显示绿色对勾，只保留未关注红色加号。
+6. **设置与菜单视觉统一**（`DYSettingsScreen.swift`、`DouyinForwardPanel.swift`、`DYVideoOptionsPanel.swift`）：设置页新增顶部应用卡片与深色渐变背景、分组间距，分组更清爽；分享面板与视频设置面板统一为同款深色半透明卡片、白色透明度卡片底与红色 / 主题色选中态。
+7. **元数据**：`DDAdaptation.release` 改为 `v11`，关于页 / README / 本文档更新记录同步；未改动版本号 3.1.0 (159)。

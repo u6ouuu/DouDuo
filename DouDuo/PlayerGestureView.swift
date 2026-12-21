@@ -67,6 +67,13 @@ struct PlayerGestureView: UIViewRepresentable {
         let pan = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.handlePan(_:)))
         pan.delegate = c
         pan.maximumNumberOfTouches = 1
+        // 不让识别器额外拖延触摸开始 / 取消子视图触摸，减少上下滑起始的等待感
+        pan.delaysTouchesBegan = false
+        pan.delaysTouchesEnded = false
+        pan.cancelsTouchesInView = false
+        single.cancelsTouchesInView = false
+        double.cancelsTouchesInView = false
+        long.cancelsTouchesInView = false
         c.pan = pan
 
         // 屏幕左缘右滑退出（系统级边缘手势，只在最左 ~20pt 触发，不抢中间区域）
@@ -110,6 +117,8 @@ struct PlayerGestureView: UIViewRepresentable {
         private var pinchStart: CGPoint = .zero
         private var pinchLive = false
         private var pinchSwipeLike = false
+        /// 两侧长按 2 倍速的命中宽度（屏宽比例，单侧）
+        static let boostEdgeFraction: CGFloat = 0.16
         init(_ p: PlayerGestureView) { parent = p }
 
         @objc func handleSingle(_ g: UITapGestureRecognizer) {
@@ -138,7 +147,11 @@ struct PlayerGestureView: UIViewRepresentable {
                 // not shift the 30% / 70% boundaries of the video gestures.
                 let coordinateView: UIView? = view?.window ?? view
                 let fraction = g.location(in: coordinateView).x / max(coordinateView?.bounds.width ?? 1, 1)
-                pressOpensMenu = parent.onContextMenu != nil && (0.3...0.7).contains(fraction)
+                // v11：两侧 2 倍速长按区收窄到左右各 16%（原来各 30%，经常误触）；
+                // 其余中间 68% 仍呼出长按菜单，若页面没有菜单（如部分内嵌播放）则整屏都可加速。
+                let boostEdge = Self.boostEdgeFraction
+                let onEdge = fraction <= boostEdge || fraction >= 1 - boostEdge
+                pressOpensMenu = parent.onContextMenu != nil && !onEdge
                 if pressOpensMenu {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     parent.onContextMenu?()

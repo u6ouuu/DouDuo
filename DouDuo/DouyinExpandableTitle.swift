@@ -398,22 +398,28 @@ struct DYTitleLayoutProbe: View {
 #endif
 
 
-/// v8：视频下方文案。短文案（展开后仍完全落在视频下沿以下、且字数不多）自动完整显示；
-/// 其余默认折叠两行点「展开」，展开后的全文在视频下方的剩余空间里滚动，绝不往上盖住视频。
+
+/// 手动点「展开」后始终按原生完整高度显示，绝不放进内部滚动框裁切。
 struct DYAdaptiveCaption: View {
     let text: String
     let foreground: Color
     let secondary: Color
     var hashtagNames: [String] = []
-    /// 全文展开后允许占用的最大高度；<=1 表示不限制
-    var maxHeight: CGFloat = 0
-    /// 自动展开的字数上限（不影响观看的短文案）
-    var autoExpandChars: Int = 72
+    /// 右侧点赞按钮顶部为上限时，文案可用的最大高度（0 = 该规则不可用）
+    var likeTopMaxHeight: CGFloat = 0
+    /// 视频画面下沿与信息区底边之间的留白，文案可用的最大高度（0 = 视频铺满 / 没有留白）
+    var videoSafeMaxHeight: CGFloat = 0
 
     @Environment(\.dySearchHashtag) private var searchHashtag
+    @AppStorage(DYCaptionAutoExpand.enabledKey) private var autoExpandEnabled = true
+    @AppStorage(DYCaptionAutoExpand.modeKey) private var autoExpandMode = DYCaptionAutoExpand.Mode.smart.rawValue
+    @AppStorage(DYCaptionAutoExpand.maxLinesKey) private var autoExpandMaxLines = 0
     @State private var expanded = false
     @State private var width: CGFloat = 0
     @State private var fullHeight: CGFloat = 0
+
+    private let captionFontSize: CGFloat = 15
+    private var lineHeight: CGFloat { UIFont.systemFont(ofSize: captionFontSize).lineHeight }
 
     private var fullCaption: AttributedString {
         var result = AttributedString(text)
@@ -426,42 +432,48 @@ struct DYAdaptiveCaption: View {
         return result
     }
 
-    /// 不挡视频且字数不多的短文案：直接全文显示（不用点展开）
+    /// 当前设置下自动展开的高度上限（0 = 不自动展开）
+    private var autoBudget: CGFloat {
+        DYCaptionAutoExpand.budget(
+            enabled: autoExpandEnabled,
+            mode: DYCaptionAutoExpand.Mode(rawValue: autoExpandMode) ?? .smart,
+            likeTopMaxHeight: likeTopMaxHeight,
+            videoSafeMaxHeight: videoSafeMaxHeight
+        )
+    }
+
+    private var withinAutoLineLimit: Bool {
+        DYCaptionAutoExpand.withinLineLimit(fullHeight: fullHeight, lineHeight: lineHeight, maxLines: autoExpandMaxLines)
+    }
+
+    /// 不挡视频、不越点赞位置、且不超过设置行数上限：直接全文显示（不用点展开）
     private var autoExpanded: Bool {
-        guard maxHeight > 1, fullHeight > 0 else { return false }
-        return fullHeight <= maxHeight + 1 && text.count <= autoExpandChars
+        DYCaptionAutoExpand.autoExpanded(
+            fullHeight: fullHeight, budget: autoBudget, lineHeight: lineHeight, maxLines: autoExpandMaxLines
+        )
     }
-    /// 全文本身就不超过两行：也直接显示
+
+    /// 全文本身就不超过两行：按原生折叠即完整显示，不额外出现「展开」
     private var shortByLines: Bool {
-        maxHeight <= 1 ? false : fullHeight > 0 && fullHeight <= 44
+        DYCaptionAutoExpand.isShortByLines(fullHeight: fullHeight, lineHeight: lineHeight)
     }
-    private var showsFull: Bool { autoExpanded || shortByLines || expanded }
-    private var scrollLimit: CGFloat? {
-        maxHeight > 1 ? maxHeight : nil
+
+    private var showsFull: Bool {
+        DYCaptionAutoExpand.showsFull(
+            fullHeight: fullHeight, budget: autoBudget, lineHeight: lineHeight,
+            maxLines: autoExpandMaxLines, expanded: expanded
+        )
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if showsFull {
-                if expanded && !autoExpanded && !shortByLines, maxHeight > 1, fullHeight > maxHeight + 1 {
-                    ScrollView(.vertical, showsIndicators: true) {
-                        Text(fullCaption)
-                            .font(.subheadline)
-                            .foregroundStyle(foreground)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("douyin.description")
-                    }
-                    .frame(maxHeight: scrollLimit)
-                } else {
-                    Text(fullCaption)
-                        .font(.subheadline)
-                        .foregroundStyle(foreground)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("douyin.description")
-                        .background(alignment: .topLeading) { measure }
-                }
+                Text(fullCaption)
+                    .font(.system(size: captionFontSize))
+                    .foregroundStyle(foreground)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("douyin.description")
                 if !autoExpanded && !shortByLines && expanded {
                     Button("收起") { withAnimation(.snappy) { expanded = false } }
                         .font(.caption).foregroundStyle(secondary).buttonStyle(.plain)
@@ -470,13 +482,12 @@ struct DYAdaptiveCaption: View {
                 }
             } else {
                 Text(fullCaption)
-                    .font(.subheadline)
+                    .font(.system(size: captionFontSize))
                     .foregroundStyle(foreground)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("douyin.description")
-                    .background(alignment: .topLeading) { measure }
                     .contentShape(Rectangle())
                     .onTapGesture { withAnimation(.snappy) { expanded = true } }
                 Button("展开") { withAnimation(.snappy) { expanded = true } }
@@ -486,8 +497,9 @@ struct DYAdaptiveCaption: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topLeading) { measure }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .onChange(of: text) { _, _ in expanded = false }
+        .onChange(of: text) { _, _ in expanded = false; fullHeight = 0 }
         .environment(\.openURL, OpenURLAction { url in
             guard let name = DYHashtag.searchName(from: url), let searchHashtag else { return .discarded }
             searchHashtag(name)
@@ -497,7 +509,7 @@ struct DYAdaptiveCaption: View {
 
     private var measure: some View {
         Text(fullCaption)
-            .font(.subheadline)
+            .font(.system(size: captionFontSize))
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: max(width - 1, 1), alignment: .leading)

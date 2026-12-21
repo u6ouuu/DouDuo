@@ -40,9 +40,10 @@ class OrientationLock(unittest.TestCase):
     def test_unlock_follows_physical_orientation(self):
         self.assertIn("current.mask ?? physicalMask ?? systemDefault", LAND)
 
-    def test_every_more_menu_has_it(self):
-        # 所有「更多」都是概念同款对话框：概念 / 经典共用一份格子，概念视频页一份，默认 / 简洁 / 极简一份
-        self.assertEqual(FEED.count("id: DYOrientationLock.moreIdentifier"), 3)
+    def test_long_press_menus_no_longer_hold_orientation_lock(self):
+        # v11：锁横屏造成卡死，已从所有「更多」菜单移除，改为视频页右上角单独的「横屏观看」。
+        self.assertEqual(FEED.count("id: DYOrientationLock.moreIdentifier"), 0)
+        self.assertEqual(CHROME.count("id: DYOrientationLock.moreIdentifier"), 0)
         self.assertEqual(FEED.count("DYOrientationLockMenu()"), 0)
 
 
