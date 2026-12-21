@@ -24,8 +24,10 @@ class V13(unittest.TestCase):
         self.assertIn("onScrubEnded", FULL)
         self.assertIn("TimelineView(.periodic", FULL)
         self.assertIn("static let dyRequestSeek", SPEED)
-        self.assertIn(".onReceive(NotificationCenter.default.publisher(for: .dyRequestSeek)", PLAYER)
+        self.assertIn("struct DYPlayerSeekReceiver: ViewModifier", PLAYER)
+        self.assertIn("DYPlayerSeekReceiver(videoID: id, duration: duration, onSeek: handleExternalSeek)", PLAYER)
         self.assertIn("DDNowPlaying.note(id, target, owner: playbackID)", PLAYER)
+        self.assertIn("private func handleExternalSeek(_ target: Double)", PLAYER)
         self.assertNotIn("DYFullscreenProgressStyle", FULL)
         self.assertNotIn("progressStyleKey", FULL)
 

@@ -416,6 +416,23 @@ struct DYHoldBoostArea: ViewModifier {
     }
 }
 
+/// 把全屏进度条的 seek 通知拆成独立 ViewModifier，避免给 PlayerPage 主 body 增加复杂泛型链导致类型检查超时。
+private struct DYPlayerSeekReceiver: ViewModifier {
+    let videoID: String
+    let duration: Double
+    let onSeek: (Double) -> Void
+
+    func body(content: Content) -> some View {
+        content.onReceive(NotificationCenter.default.publisher(for: .dyRequestSeek)
+            .receive(on: DispatchQueue.main)) { note in
+            guard let vid = note.object as? String, vid == videoID,
+                  let t = note.userInfo?["time"] as? Double else { return }
+            let upper = duration.isFinite && duration > 0 ? duration : max(0, t)
+            onSeek(max(0, min(t, upper)))
+        }
+    }
+}
+
 struct PlayerPage: View {
     @Environment(\.dyRestrictsPlaybackToPane) private var restrictsPlaybackToPane
     /// 半折叠下半屏是触控板：弹幕改到触控板上飘，画面上不画（DYTouchpad.swift）
@@ -875,14 +892,7 @@ struct PlayerPage: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
             pauseForBackground()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .dyRequestSeek).receive(on: DispatchQueue.main)) { note in
-            guard let vid = note.object as? String, vid == id,
-                  let t = note.userInfo?["time"] as? Double else { return }
-            let upper = duration.isFinite && duration > 0 ? duration : max(0, t)
-            let target = max(0, min(t, upper))
-            DDNowPlaying.note(id, target, owner: playbackID)
-            seekTo(target)
-        }
+        .modifier(DYPlayerSeekReceiver(videoID: id, duration: duration, onSeek: handleExternalSeek))
         .onReceive(NotificationCenter.default.publisher(for: DDAudioSessionGate.lostNotification)) { _ in
             resumeIfStolen()
         }
@@ -2557,6 +2567,12 @@ struct PlayerPage: View {
     private func isParkedAtEnd(_ p: AVPlayer) -> Bool {
         guard let d = p.currentItem?.duration.seconds, d.isFinite, d > 1 else { return false }
         return p.currentTime().seconds >= d - 0.3
+    }
+
+    /// 全屏进度条松手发来的 seek 请求：先同步共享时间，再走正常跳转。
+    private func handleExternalSeek(_ target: Double) {
+        DDNowPlaying.note(id, target, owner: playbackID)
+        seekTo(target)
     }
 
     private func seekTo(_ pos: Double) {
