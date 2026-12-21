@@ -2696,41 +2696,60 @@ struct DYMineScreen: View {
             }
             header.padding(.horizontal, DYV12Metrics.pagePadding).padding(.bottom, DYV12Metrics.elementSpacing)
             if user != nil {
-                Button { showUpload = true } label: {
-                    Label("发布作品", systemImage: "plus.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .tint(.pink)
-                .padding(.horizontal, DYV12Metrics.pagePadding).padding(.bottom, DYV12Metrics.elementSpacing)
-                .accessibilityIdentifier("douyin.mine.upload")
-            }
-
-            HStack(spacing: 4) {
-                ForEach(DYListKind.allCases) { k in
-                    Button { kind = k } label: {
-                        Text(k.title)
-                            .font(.subheadline.weight(kind == k ? .bold : .medium))
-                            .foregroundStyle(Color.primary.opacity(kind == k ? 1 : 0.58))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background {
-                                if kind == k {
-                                    Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.08))
-                                        .shadow(color: .black.opacity(scheme == .dark ? 0.18 : 0.06), radius: 6, y: 2)
-                                }
-                            }
+                HStack {
+                    Spacer(minLength: 0)
+                    Button { showUpload = true } label: {
+                        Label("发布作品", systemImage: "plus")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .frame(height: DYV12Metrics.buttonMedium)
+                            .background(Capsule().fill(theme.accent.color(for: scheme)))
+                            .padding(.vertical, 5)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("douyin.mine.\(k.rawValue)")
+                    .accessibilityLabel("发布作品")
+                    .accessibilityIdentifier("douyin.mine.upload")
+                }
+                .padding(.horizontal, DYV12Metrics.pagePadding).padding(.bottom, 8)
+            }
+
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 24) {
+                        ForEach(DYListKind.allCases) { k in
+                            Button { kind = k } label: {
+                                VStack(spacing: 7) {
+                                    Text(k.title)
+                                        .font(.system(size: 15, weight: kind == k ? .semibold : .regular))
+                                        .foregroundStyle(Color.primary.opacity(kind == k ? 1 : 0.52))
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                    Capsule()
+                                        .fill(kind == k ? theme.accent.color(for: scheme) : Color.clear)
+                                        .frame(width: 20, height: 3)
+                                }
+                                .padding(.top, 8)
+                                .padding(.bottom, 6)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .id(k.id)
+                            .accessibilityIdentifier("douyin.mine.\(k.rawValue)")
+                        }
+                    }
+                    .padding(.horizontal, DYV12Metrics.pagePadding)
+                }
+                .onChange(of: kind) { _, next in
+                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(next.id, anchor: .center) }
                 }
             }
-            .padding(4)
-            .background(Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.045 : 0.035)))
-            .padding(.horizontal, DYV12Metrics.pagePadding)
-            .padding(.bottom, DYV12Metrics.elementSpacing)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5)
+                    .padding(.horizontal, DYV12Metrics.pagePadding)
+            }
+            .padding(.bottom, 8)
 
             if kind == .collect && !managing {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -3190,18 +3209,17 @@ struct DYUserHeader: View {
     /// 别人的主页：简介直接完整展开，不再折叠 3 行（作品网格跟着自然下移）
     var expandBio = false
     @Environment(\.colorScheme) private var scheme
-    @State private var appeared = false
+    @Environment(\.appTheme) private var theme
+    @State private var copiedID = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: DYV12Metrics.elementSpacing) {
             HStack(alignment: .center, spacing: DYV12Metrics.elementSpacing) {
                 avatarView
-                    .dyV12Stagger(0, appeared: appeared)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     nameRow
                     identityRow
                 }
-                .dyV12Stagger(1, appeared: appeared)
                 Spacer(minLength: 0)
             }
 
@@ -3215,7 +3233,6 @@ struct DYUserHeader: View {
                 statTap(user.followers, "粉丝", onFollowers, "douyin.header.followers")
                 stat(user.works, "作品")
             }
-            .dyV12Stagger(2, appeared: appeared)
 
             if !user.signature.isEmpty {
                 Text(user.signature)
@@ -3225,13 +3242,11 @@ struct DYUserHeader: View {
                     .lineLimit(expandBio ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .dyV12Stagger(3, appeared: appeared)
             }
         }
         .padding(DYV12Metrics.modulePadding)
         .dyV12Card()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear { appeared = true }
     }
 
     private var avatarView: some View {
@@ -3279,26 +3294,53 @@ struct DYUserHeader: View {
     }
 
     private var identityRow: some View {
-        HStack(spacing: 6) {
-            if let douyinId = user.douyinId {
-                Text("抖音号：\(douyinId)")
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
-                    .foregroundStyle(Color.primary.opacity(0.58))
-                    .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.primary.opacity(0.055)))
-                    .accessibilityIdentifier("douyin.user.id")
+        VStack(alignment: .leading, spacing: 6) {
+            if let douyinId = user.douyinId, !douyinId.isEmpty {
+                Button {
+                    copyDouyinID(douyinId)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: copiedID ? "checkmark.circle.fill" : "doc.on.doc")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(copiedID ? "已复制抖音号" : "抖音号：\(douyinId)")
+                            .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .foregroundStyle(copiedID ? theme.accent.color(for: scheme) : Color.primary.opacity(0.62))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("抖音号 \(douyinId)，点击复制")
+                .accessibilityIdentifier("douyin.user.id")
+                .contextMenu {
+                    Button("复制抖音号", systemImage: "doc.on.doc") { copyDouyinID(douyinId) }
+                }
             }
             if let ip = user.ip, !ip.isEmpty {
-                Text(ip)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.primary.opacity(0.58))
-                    .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.primary.opacity(0.055)))
+                HStack(spacing: 4) {
+                    Image(systemName: "location")
+                        .font(.system(size: 10, weight: .medium))
+                    Text(ip.hasPrefix("IP") ? ip : "IP：\(ip)")
+                        .font(.system(size: 12, weight: .regular))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Color.primary.opacity(0.5))
+                .accessibilityIdentifier("douyin.user.ip")
             }
+        }
+    }
+
+    private func copyDouyinID(_ id: String) {
+        UIPasteboard.general.string = id
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        DYActionHUD.show("已复制抖音号", icon: "doc.on.doc.fill", haptic: false)
+        copiedID = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            copiedID = false
         }
     }
 

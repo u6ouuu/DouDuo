@@ -144,6 +144,7 @@ struct DYFullscreenChromeOverlay: View {
             DYFullscreenProgressTrack(style: progressStyle,
                                       duration: duration,
                                       accent: accentGradient,
+                                      active: visible,
                                       elapsed: elapsed)
 
             HStack(spacing: 8) {
@@ -210,29 +211,41 @@ struct DYFullscreenProgressTrack: View {
     let style: DYFullscreenProgressStyle
     let duration: Double
     let accent: LinearGradient
+    /// 控制层隐藏时停掉 4Hz 的进度刷新，只保留静态画面，减少无意义重绘与掉帧。
+    var active = true
     let elapsed: () -> Double
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-            let cur = max(0, elapsed())
-            let rawFraction = duration > 0 && duration.isFinite ? max(0, min(1, cur / duration)) : 0
-            let frac = CGFloat(rawFraction)
-            Group {
-                switch style {
-                case .capsule:
-                    capsule(fraction: frac)
-                case .line:
-                    line(fraction: frac)
-                case .segmented:
-                    segmented(fraction: frac)
+        Group {
+            if active {
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    content(cur: max(0, elapsed()))
                 }
+            } else {
+                content(cur: max(0, elapsed()))
             }
-            .frame(height: 16)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("视频进度")
-            .accessibilityValue("\(Int(cur.isFinite ? cur : 0)) / \(Int(duration.isFinite ? duration : 0)) 秒")
-            .accessibilityIdentifier("douyin.fullscreen.progress")
         }
+    }
+
+    @ViewBuilder
+    private func content(cur: Double) -> some View {
+        let rawFraction = duration > 0 && duration.isFinite ? max(0, min(1, cur / duration)) : 0
+        let frac = CGFloat(rawFraction)
+        Group {
+            switch style {
+            case .capsule:
+                capsule(fraction: frac)
+            case .line:
+                line(fraction: frac)
+            case .segmented:
+                segmented(fraction: frac)
+            }
+        }
+        .frame(height: 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("视频进度")
+        .accessibilityValue("\(Int(cur.isFinite ? cur : 0)) / \(Int(duration.isFinite ? duration : 0)) 秒")
+        .accessibilityIdentifier("douyin.fullscreen.progress")
     }
 
     private func capsule(fraction: CGFloat) -> some View {

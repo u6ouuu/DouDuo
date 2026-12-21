@@ -86,16 +86,6 @@ extension View {
                    fill: AnyShapeStyle = AnyShapeStyle(Material.ultraThinMaterial)) -> some View {
         modifier(DYV12SoftCard(radius: radius, fill: fill))
     }
-
-    /// 元素错开依次淡入：索引越大延迟越多，在 onAppear 时只播一次。
-    func dyV12Stagger(_ index: Int, appeared: Bool, step: Double = 0.055) -> some View {
-        self
-            .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 14)
-            .animation(.spring(response: 0.46, dampingFraction: 0.86).delay(Double(max(0, index)) * step),
-                       value: appeared)
-    }
-
 }
 
 /// 标题均衡换行：限制两行、居中并略微收紧字号，避免最后一行只剩一个孤字。
@@ -143,35 +133,4 @@ enum DYFullscreenProgressStyle: String, CaseIterable, Identifiable {
         case .segmented: return "分段刻度，进度节奏一目了然"
         }
     }
-}
-
-// MARK: - v12 设置页样式
-
-enum DYSettingsV12Style: String, CaseIterable, Identifiable {
-    case glass
-    case minimal
-    case dashboard
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .glass: return "玻璃卡片"
-        case .minimal: return "极简清单"
-        case .dashboard: return "仪表盘"
-        }
-    }
-    var subtitle: String {
-        switch self {
-        case .glass: return "通透毛玻璃分组，层次柔和"
-        case .minimal: return "紧凑纯列表，信息密度更高"
-        case .dashboard: return "更紧凑的卡片分区，重点更突出"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .glass: return "rectangle.3.group.fill"
-        case .minimal: return "list.bullet"
-        case .dashboard: return "square.grid.2x2.fill"
-        }
-    }
-    static let key = "dy_settings_style_v1"
 }

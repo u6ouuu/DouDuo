@@ -36,7 +36,7 @@ class V12Visuals(unittest.TestCase):
         self.assertIn("static let listRowHeight: CGFloat = 52", DESIGN)
         self.assertIn("static let bottomBarHeight: CGFloat = 95", DESIGN)
         self.assertIn("static let homeIndicatorHeight: CGFloat = 34", DESIGN)
-        self.assertIn("dyV12Stagger", DESIGN)
+        self.assertNotIn("dyV12Stagger", DESIGN)
         self.assertIn("DYV12BalancedTitle", DESIGN)
         self.assertIn("dyV12Card", DESIGN)
 
@@ -70,14 +70,15 @@ class V12Visuals(unittest.TestCase):
             "settings.fullscreen.tapHide",
             "settings.fullscreen.autoHide",
             "settings.fullscreen.progressStyle",
-            "settings.style",
         ):
             self.assertIn(key, SETTINGS)
         self.assertIn("dy_fullscreen_tap_hide_v1", DESIGN)
         self.assertIn("dy_fullscreen_progress_style_v1", DESIGN)
-        self.assertIn("dy_settings_style_v1", DESIGN)
-        for title in ('case glass', 'case minimal', 'case dashboard'):
-            self.assertIn(title, DESIGN)
+        self.assertNotIn("DYSettingsV12Style", DESIGN)
+        self.assertNotIn("DYSettingsV12Style", SETTINGS)
+        self.assertNotIn("dy_settings_style_v1", DESIGN)
+        self.assertNotIn('title: "设置样式"', SETTINGS)
+        self.assertIn("DDSettingTint.toggle", SETTINGS)
 
     def test_comment_send_button_is_fixed_height(self):
         i = FEED.index("private var sendButton: some View")
@@ -98,9 +99,24 @@ class V12Visuals(unittest.TestCase):
         block = EXTRAS[i:j]
         self.assertIn(".dyV12Card()", block)
         self.assertIn(".monospacedDigit()", block)
-        self.assertIn(".dyV12Stagger(", block)
+        self.assertNotIn(".dyV12Stagger(", block)
+        self.assertNotIn("appeared", block)
         self.assertIn("douyin.user.id", block)
+        self.assertIn("douyin.user.ip", block)
+        self.assertIn("copyDouyinID", block)
         self.assertIn("douyin.header.followers", block)
+        # 我的页签不再用胶囊分段，改为不可换行的横向下划线
+        self.assertIn("ScrollView(.horizontal, showsIndicators: false)", EXTRAS)
+        self.assertNotIn(".fixedSize(horizontal: false, vertical: true)", EXTRAS[EXTRAS.index("private var content: some View"):EXTRAS.index("private var header: some View")])
+
+    def test_fullscreen_button_sits_above_like(self):
+        for src in (FEED,):
+            i = src.index("private func railSlots(_ fg: Color)")
+            j = src.index("private func rateTitle", i)
+            block = src[i:j]
+            self.assertIn("douyin.video.landscape.enter", block)
+            self.assertLess(block.index("douyin.video.landscape.enter"), block.index("douyin.like"))
+        self.assertNotIn('Image(systemName: "rectangle.landscape.rotate")\n                        .font(.system(size: 15, weight: .semibold))', FEED)
 
 
 if __name__ == "__main__":

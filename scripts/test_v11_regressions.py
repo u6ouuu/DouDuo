@@ -116,7 +116,9 @@ class ProfileAndFollowMark(unittest.TestCase):
         self.assertIn("uniqueId: u.unique_id || ''", EXTRAS)
         self.assertIn("shortId: u.short_id ? String(u.short_id) : ''", EXTRAS)
         self.assertIn("douyin.user.id", EXTRAS)
-        self.assertIn('Text("抖音号：\\(douyinId)")', EXTRAS)
+        self.assertIn('Text(copiedID ? "已复制抖音号" : "抖音号：\\(douyinId)")', EXTRAS)
+        self.assertIn("copyDouyinID", EXTRAS)
+        self.assertIn("douyin.user.ip", EXTRAS)
 
     def test_author_bio_expands_fully(self):
         self.assertIn("var expandBio = false", EXTRAS)

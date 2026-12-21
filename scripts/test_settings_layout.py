@@ -9,7 +9,9 @@ def check(ok, msg):
     print(("PASS " if ok else "FAIL ") + msg)
     if not ok: fails.append(msg)
 
-check("struct DDSettingRow" in s and "RoundedRectangle(cornerRadius: 7, style: .continuous)" in s, "图标行与 GuoDuo 同款")
+check("struct DDSettingRow" in s and "Text(title)" in s, "设置行改为抖音官方纯文字清单")
+check("DYSettingsV12Style" not in s and "设置样式" not in s, "设置页只保留单一风格，去掉三套样式切换")
+check("DDSettingTint.toggle" in s, "开关使用抖音玫红强调色")
 check('Toggle("黑边填充", isOn: $letterboxBlur)' in s and "DYVideoAmbient" not in s, "黑边填充只有一个开关（封面模糊 / 纯黑）")
 check("if danmakuEnabled, danmakuExpanded {" in s and "DDFoldChevron(expanded: $danmakuExpanded" in s, "弹幕细项默认折叠，开着弹幕才能展开")
 check("if twoFingerExpanded {" in s and "DDFoldChevron(expanded: $twoFingerExpanded" in s, "双指手势四个方向默认折叠")

@@ -777,6 +777,8 @@ struct DYConceptRailLayout: Equatable {
     var number: CGFloat
     /// 概念简洁不放头像（作者在左下）
     var showsAvatar = true
+    /// 全屏观看按钮放在点赞上方时，整列多一行
+    var showsLandscape = false
 
     static let full = DYConceptRailLayout(glyph: 0.95, spacing: 8, avatar: DYConceptMetrics.avatarDiameter, number: 10)
     /// 再小就点不准了：图标 60%（约 16pt 字形、30pt 行高），头像 26pt
@@ -787,38 +789,41 @@ struct DYConceptRailLayout: Equatable {
     /// 头像下沿给关注加号留的位置
     var avatarGap: CGFloat { max(5, 8 * avatar / DYConceptMetrics.avatarDiameter) }
     static let verticalPadding: CGFloat = 6
-    /// 整列高度（与 conceptRail / conceptColumn 的 VStack 一一对应：[头像 + 加号位 + 缝] + 4 格 + 3 道缝 + 上下边距）
+    /// 整列高度（与 conceptRail / conceptColumn 的 VStack 一一对应：[头像 + 加号位 + 缝] + 4 或 5 格 + 对应缝 + 上下边距）
+    var rows: Int { showsLandscape ? 5 : 4 }
     var height: CGFloat {
-        Self.verticalPadding * 2 + rowHeight * 4 + spacing * 3 + (showsAvatar ? avatar + avatarGap + spacing : 0)
+        Self.verticalPadding * 2 + rowHeight * CGFloat(rows) + spacing * CGFloat(rows - 1)
+            + (showsAvatar ? avatar + avatarGap + spacing : 0)
     }
 
     /// 在 t∈[0,1] 之间插值：0 = 满尺寸，1 = 最小。行距收得最快（前半程就收完），图标和头像匀速收
-    static func at(_ t: CGFloat, avatar shows: Bool = true) -> DYConceptRailLayout {
+    static func at(_ t: CGFloat, avatar shows: Bool = true, landscape: Bool = false) -> DYConceptRailLayout {
         let t = min(1, max(0, t))
         func lerp(_ a: CGFloat, _ b: CGFloat, _ x: CGFloat) -> CGFloat { a + (b - a) * x }
         return DYConceptRailLayout(glyph: lerp(full.glyph, minimum.glyph, t),
                                    spacing: lerp(full.spacing, minimum.spacing, min(1, t * 2)),
                                    avatar: lerp(full.avatar, minimum.avatar, t),
                                    number: lerp(full.number, minimum.number, t).rounded(),
-                                   showsAvatar: shows)
+                                   showsAvatar: shows,
+                                   showsLandscape: landscape)
     }
 
     /// 给定可用高度，取放得下的最大尺寸（二分找 t）
-    static func fitting(_ room: CGFloat, avatar shows: Bool = true) -> DYConceptRailLayout {
-        if at(0, avatar: shows).height <= room { return at(0, avatar: shows) }
-        if at(1, avatar: shows).height >= room { return at(1, avatar: shows) }
+    static func fitting(_ room: CGFloat, avatar shows: Bool = true, landscape: Bool = false) -> DYConceptRailLayout {
+        if at(0, avatar: shows, landscape: landscape).height <= room { return at(0, avatar: shows, landscape: landscape) }
+        if at(1, avatar: shows, landscape: landscape).height >= room { return at(1, avatar: shows, landscape: landscape) }
         var lo: CGFloat = 0, hi: CGFloat = 1
         for _ in 0..<16 {
             let mid = (lo + hi) / 2
-            if at(mid, avatar: shows).height <= room { hi = mid } else { lo = mid }
+            if at(mid, avatar: shows, landscape: landscape).height <= room { hi = mid } else { lo = mid }
         }
-        return at(hi, avatar: shows)
+        return at(hi, avatar: shows, landscape: landscape)
     }
 
     /// 屏幕高 h：导航胶囊（5 格）上方到屏幕顶（留 12pt）的空间
-    static func forScreen(height h: CGFloat, avatar shows: Bool = true) -> DYConceptRailLayout {
-        guard h > 0 else { return at(0, avatar: shows) }
-        return fitting(h - DYConceptMetrics.railBottom(items: 5) - 12, avatar: shows)
+    static func forScreen(height h: CGFloat, avatar shows: Bool = true, landscape: Bool = false) -> DYConceptRailLayout {
+        guard h > 0 else { return at(0, avatar: shows, landscape: landscape) }
+        return fitting(h - DYConceptMetrics.railBottom(items: 5) - 12, avatar: shows, landscape: landscape)
     }
 }
 

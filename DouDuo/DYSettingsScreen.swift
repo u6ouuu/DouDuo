@@ -28,7 +28,7 @@ enum DDAdaptation {
     v9  设置新增「顶栏布局」，可自定义顶栏按钮的显示与顺序；所有返回键统一移到左上角圆形按钮；全应用菜单、弹窗、卡片圆角与图标线条风格统一；更多菜单图标重新绘制更协调
     v10 新增 iOS 18 深色图标（顶部 #313131 → 底部 #141414 线性渐变，图案不变，可用于 Homescreen18）；更多菜单版面收紧、倍速档位单行不折行、左上角倍速角标按文字收紧；顶栏 / 文案 / 进度条时间 / 搜索页左右边距统一对齐；作者主页支持下拉或点空白直接关闭，打开作品返回更顺；直播横屏点画面空白即可切换显示 / 隐藏控件，横转竖保持直播间不退出
     v11 视频文案自动展开重做并做成「设置 → 视频文案」开关 + 判断方式（智能避让 / 按点赞位置 / 仅视频下方留白）+ 最长行数上限，全屏视频不挡画面、手动展开保持原生完整高度不裁切；评论输入栏改为相册 / 表情 / 发送靠右的抖音同款布局，保留输入 @ 的好友面板；视频页新增独立「横屏观看」按钮，全屏横屏左上角可「退出横屏」，原整机锁定横屏移入设置并命名「全局横屏」；长按两侧 2 倍速区域收窄，优化上下滑动响应；作者主页简介直接完整展开，我的 / 作者主页显示抖音号；设置页视觉重构，更多 / 分享 / 视频设置菜单统一深色玻璃卡片风格
-    v12 全屏沉浸模式重做：底部玻璃控制台、等宽时间与三套进度条样式（胶囊 / 细线 / 分段）、单击画面显示 / 隐藏控制层、自动隐藏与评论 / 倍速 / 弹幕 / 静音快捷控制，全部可在设置 → 全屏与沉浸里调整；修复评论输入栏发送按钮在键盘弹出时被纵向拉伸；全局「信息」文案统一改为「消息」；个人主页头部与作品网格视觉对齐；设置页新增三套样式（玻璃卡片 / 极简清单 / 仪表盘）并重排分组；主页与更多菜单按钮统一为同心圆角 + 多层柔和阴影
+    v12 全屏沉浸模式重做：底部玻璃控制台、等宽时间与三套进度条样式（胶囊 / 细线 / 分段）、单击画面显示 / 隐藏控制层、自动隐藏与评论 / 倍速 / 弹幕 / 静音快捷控制，全部可在设置 → 全屏与沉浸里调整；修复评论输入栏发送按钮在键盘弹出时被纵向拉伸；全局「信息」文案统一改为「消息」；设置页改为抖音官方深色分组清单（单一风格、粉色开关、52pt 行高、去掉彩色渐变图标）；个人主页去掉入场数字动画、页签改为官方横向下划线样式并修复换行；横屏观看按钮移到点赞上方；他人主页抖音号与 IP 分行展示、点击抖音号复制；长按更多菜单重新整理为轻量毛玻璃分组卡片，优化动画流畅度
     """
 }
 
@@ -41,8 +41,6 @@ struct DYSettingsScreen: View {
     var offlineInteractionBridge: DouyinBridge?
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.appTheme) private var theme
-    @Environment(\.colorScheme) private var scheme
     @AppStorage(DDAppearance.key) private var appearance = DDAppearance.dark.rawValue
     @AppStorage(DDChromeMode.key) private var chromeMode = DDChromeMode.classic.rawValue
     @AppStorage(DYConceptMetrics.railGlassKey) private var conceptRailGlass = true
@@ -84,88 +82,34 @@ struct DYSettingsScreen: View {
     @AppStorage(DYFullscreenChrome.tapHideKey) private var fullscreenTapHide = DYFullscreenChrome.defaultTapHide
     @AppStorage(DYFullscreenChrome.autoHideKey) private var fullscreenAutoHide = DYFullscreenChrome.defaultAutoHide
     @AppStorage(DYFullscreenChrome.progressStyleKey) private var fullscreenProgressStyleRaw = DYFullscreenProgressStyle.capsule.rawValue
-    @AppStorage(DYSettingsV12Style.key) private var settingsStyleRaw = DYSettingsV12Style.glass.rawValue
 
-    private var accent: Color { theme.accent.color(for: scheme) }
-    private var settingsStyle: DYSettingsV12Style { DYSettingsV12Style(rawValue: settingsStyleRaw) ?? .glass }
     private var fullscreenProgressStyle: DYFullscreenProgressStyle {
         DYFullscreenProgressStyle(rawValue: fullscreenProgressStyleRaw) ?? .capsule
     }
 
     var body: some View {
         NavigationStack {
-            Group {
-                switch settingsStyle {
-                case .glass:
-                    settingsList
-                        .listStyle(.insetGrouped)
-                        .listSectionSpacing(DYV12Metrics.outerSpacing)
-                        .environment(\.defaultMinListRowHeight, DYV12Metrics.listRowHeight)
-                case .minimal:
-                    settingsList
-                        .listStyle(.plain)
-                        .listSectionSpacing(DYV12Metrics.elementSpacing)
-                        .environment(\.defaultMinListRowHeight, DYV12Metrics.listRowCompactHeight)
-                case .dashboard:
-                    settingsList
-                        .listStyle(.insetGrouped)
-                        .listSectionSpacing(DYV12Metrics.elementSpacing)
-                        .environment(\.defaultMinListRowHeight, DYV12Metrics.listRowCompactHeight)
+            settingsList
+                .listStyle(.insetGrouped)
+                .listSectionSpacing(DYV12Metrics.outerSpacing)
+                .environment(\.defaultMinListRowHeight, DYV12Metrics.listRowHeight)
+                .scrollContentBackground(.hidden)
+                .background(DDSettingBackdrop())
+                // 抖音官方风格：当前值 / 次级控件走灰色，开关用品牌玫红
+                .tint(.secondary)
+                .navigationTitle("设置")
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { dismiss() }.accessibilityIdentifier("settings.done")
+                    }
                 }
-            }
-            .scrollContentBackground(.hidden)
-            .background(DDSettingBackdrop(style: settingsStyle))
-            // 苹果设置同款：菜单当前值灰色，开关绿色
-            .tint(.secondary)
-            .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }.accessibilityIdentifier("settings.done")
-                }
-            }
-            .task { await loadCacheSize() }
+                .task { await loadCacheSize() }
         }
     }
 
     private var settingsList: some View {
         List {
-                Section {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(LinearGradient(colors: [Color(red: 1, green: 0.18, blue: 0.33), Color(red: 0.98, green: 0.36, blue: 0.48)],
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                            Image(systemName: "play.rectangle.fill")
-                                .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
-                        }
-                        .frame(width: DYV12Metrics.iconLarge, height: DYV12Metrics.iconLarge)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("抖多").font(.title3.weight(.bold)).foregroundStyle(Color.primary)
-                            Text("v\(DDUpdateChecker.currentVersion) · iOS 17 适配 \(DDAdaptation.release)")
-                                .font(.caption).foregroundStyle(Color.ddSecondaryLabel)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 4)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                }
-
-                Section {
-                    DDSettingRow(icon: settingsStyle.icon, tint: DDSettingTint.gray, title: "设置样式",
-                                 subtitle: settingsStyle.subtitle) {
-                        Picker("设置样式", selection: $settingsStyleRaw) {
-                            ForEach(DYSettingsV12Style.allCases) { st in Text(st.title).tag(st.rawValue) }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 186)
-                        .accessibilityIdentifier("settings.style")
-                    }
-                } header: { Text("外观与排序") } footer: {
-                    Text("三套样式即时切换，所有开关和分组顺序保持一致。")
-                }
-
                 Section {
                     DDSettingRow(icon: "circle.lefthalf.filled", tint: DDSettingTint.gray, title: "外观") {
                         Picker("外观", selection: $appearance) {
@@ -188,7 +132,7 @@ struct DYSettingsScreen: View {
                     }
                     DDSettingRow(icon: "arrow.left.arrow.right", tint: DDSettingTint.gray, title: "胶囊靠左",
                                  subtitle: capsuleLeft ? "按钮列和导航胶囊贴在屏幕左缘" : "按钮列和导航胶囊贴在屏幕右缘") {
-                        Toggle("胶囊靠左", isOn: $capsuleLeft).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("胶囊靠左", isOn: $capsuleLeft).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.capsuleLeft")
                     }
                     NavigationLink {
@@ -209,17 +153,17 @@ struct DYSettingsScreen: View {
                                 DYOrientationLock.set(on ? .landscape : .auto)
                             }))
                             .labelsHidden()
-                            .tint(Color(uiColor: .systemGreen))
+                            .tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.globalLandscape")
                     }
-                } header: { Text("界面") }
+                } header: { Text("通用") }
 
                 if DDChromeMode.isConceptRail(chromeMode) {
                     Section {
                         if chromeMode == DDChromeMode.conceptRail.rawValue {
                             DDSettingRow(icon: "capsule.portrait", tint: DDSettingTint.gray, title: "按钮胶囊",
                                          subtitle: conceptRailGlass ? "上方互动按钮显示玻璃背景" : "上方互动按钮只显示图标") {
-                                Toggle("按钮胶囊", isOn: $conceptRailGlass).labelsHidden().tint(Color(uiColor: .systemGreen))
+                                Toggle("按钮胶囊", isOn: $conceptRailGlass).labelsHidden().tint(DDSettingTint.toggle)
                                     .accessibilityIdentifier("settings.conceptRailGlass")
                             }
                         }
@@ -240,12 +184,12 @@ struct DYSettingsScreen: View {
                         if DYDuoMetrics.isDuoHardware, !capsuleLeft {
                                 DDSettingRow(icon: "iphone.gen3", tint: DDSettingTint.gray, title: "外屏菜单对齐时间 / 电池",
                                              subtitle: "外屏横放时，胶囊与状态栏对齐") {
-                                    Toggle("外屏菜单对齐时间 / 电池", isOn: $alignOuter).labelsHidden().tint(Color(uiColor: .systemGreen))
+                                    Toggle("外屏菜单对齐时间 / 电池", isOn: $alignOuter).labelsHidden().tint(DDSettingTint.toggle)
                                         .accessibilityIdentifier("settings.duoAlignOuter")
                                 }
                                 DDSettingRow(icon: "ipad.landscape", tint: DDSettingTint.gray, title: "内屏菜单对齐时间 / 电池",
                                              subtitle: "展开横放时，胶囊与状态栏对齐") {
-                                    Toggle("内屏菜单对齐时间 / 电池", isOn: $alignInner).labelsHidden().tint(Color(uiColor: .systemGreen))
+                                    Toggle("内屏菜单对齐时间 / 电池", isOn: $alignInner).labelsHidden().tint(DDSettingTint.toggle)
                                         .accessibilityIdentifier("settings.duoAlignInner")
                                 }
                         }
@@ -255,13 +199,13 @@ struct DYSettingsScreen: View {
                 Section {
                     DDSettingRow(icon: "circle.dashed", tint: DDSettingTint.gray, title: "灵动岛进度圈",
                                  subtitle: "沉浸模式、概念模式横屏播放时，进度绕着灵动岛 / 前摄画一圈彩虹") {
-                        Toggle("灵动岛进度圈", isOn: $islandRing).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("灵动岛进度圈", isOn: $islandRing).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.islandRing")
                     }
                     if DYDuoMetrics.isDuoHardware {
                         DDSettingRow(icon: "clock", tint: DDSettingTint.gray, title: "外屏显示时间 / 电池",
                                      subtitle: outerStatusShown ? "合上用外屏时，播放中也一直显示" : "合上用外屏播放时藏起来，画面更干净") {
-                            Toggle("外屏显示时间 / 电池", isOn: $outerStatusShown).labelsHidden().tint(Color(uiColor: .systemGreen))
+                            Toggle("外屏显示时间 / 电池", isOn: $outerStatusShown).labelsHidden().tint(DDSettingTint.toggle)
                                 .accessibilityIdentifier("settings.duoOuterStatus")
                         }
                     }
@@ -289,27 +233,27 @@ struct DYSettingsScreen: View {
                 Section {
                     DDSettingRow(icon: "sun.max.fill", tint: DDSettingTint.orange, title: "黑边填充",
                                  subtitle: "没铺满时用封面模糊铺底；关掉为纯黑") {
-                        Toggle("黑边填充", isOn: $letterboxBlur).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("黑边填充", isOn: $letterboxBlur).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.letterbox")
                     }
                     DDSettingRow(icon: "leaf.fill", tint: DDSettingTint.orange, title: "省电帧率",
                                  subtitle: "划视频的收尾动画最多 60 帧，省电少发热；手指拖动时不受影响") {
-                        Toggle("省电帧率", isOn: $cap60).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("省电帧率", isOn: $cap60).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.cap60")
                     }
                     DDSettingRow(icon: "speaker.slash.fill", tint: DDSettingTint.orange, title: "打开时默认静音", subtitle: "不打断正在放的音乐") {
-                        Toggle("打开时默认静音", isOn: $launchMuted).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("打开时默认静音", isOn: $launchMuted).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.launch.muted")
                     }
                     DDSettingRow(icon: "hand.tap.fill", tint: DDSettingTint.orange, title: "双击打开评论",
                                  subtitle: doubleTapComments
                                     ? "已开启：双击画面打开评论区，双击点赞已关闭，评论键已隐藏"
                                     : "默认关闭：双击画面点赞、保留评论键；开启后改为双击打开评论") {
-                        Toggle("双击打开评论", isOn: $doubleTapComments).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("双击打开评论", isOn: $doubleTapComments).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.doubleTap")
                     }
                     DDSettingRow(icon: "pip.enter", tint: DDSettingTint.orange, title: "离开应用时自动画中画") {
-                        Toggle("离开应用时自动画中画", isOn: $autoPiP).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("离开应用时自动画中画", isOn: $autoPiP).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.autoPip")
                     }
                 } header: { Text("播放") }
@@ -318,13 +262,13 @@ struct DYSettingsScreen: View {
                     DDSettingRow(icon: "hand.tap.fill", tint: DDSettingTint.blue, title: "全屏单击显示 / 隐藏",
                                  subtitle: fullscreenTapHide ? "横屏全屏时单击画面切换控制层，双击仍点赞" : "关闭后全屏单击仍为暂停 / 继续") {
                         Toggle("全屏单击显示 / 隐藏", isOn: $fullscreenTapHide)
-                            .labelsHidden().tint(Color(uiColor: .systemGreen))
+                            .labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.fullscreen.tapHide")
                     }
                     DDSettingRow(icon: "timer", tint: DDSettingTint.blue, title: "控制层自动隐藏",
                                  subtitle: !fullscreenTapHide ? "需先开启「全屏单击显示 / 隐藏」" : (fullscreenAutoHide ? "无操作约 4 秒后自动淡出，单击随时唤回" : "控制层一直显示，需要单击手动隐藏")) {
                         Toggle("控制层自动隐藏", isOn: $fullscreenAutoHide)
-                            .labelsHidden().tint(Color(uiColor: .systemGreen))
+                            .labelsHidden().tint(DDSettingTint.toggle)
                             .disabled(!fullscreenTapHide)
                             .accessibilityIdentifier("settings.fullscreen.autoHide")
                     }
@@ -347,7 +291,7 @@ struct DYSettingsScreen: View {
                                  subtitle: captionAutoExpand ? "推荐页短文案直接显示全文，不用再点「展开」" : "文案默认折叠两行，需要时手动点「展开」") {
                         Toggle("自动展开文案", isOn: $captionAutoExpand)
                             .labelsHidden()
-                            .tint(Color(uiColor: .systemGreen))
+                            .tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.captionAutoExpand")
                     }
                     if captionAutoExpand {
@@ -385,7 +329,7 @@ struct DYSettingsScreen: View {
                             if danmakuEnabled {
                                 DDFoldChevron(expanded: $danmakuExpanded, id: "settings.danmaku.expand")
                             }
-                            Toggle("显示弹幕", isOn: $danmakuEnabled).labelsHidden().tint(Color(uiColor: .systemGreen))
+                            Toggle("显示弹幕", isOn: $danmakuEnabled).labelsHidden().tint(DDSettingTint.toggle)
                                 .accessibilityIdentifier("douyin.danmaku.enabled")
                         }
                     }
@@ -436,7 +380,7 @@ struct DYSettingsScreen: View {
                     }
                     DDSettingRow(icon: "character.bubble", tint: DDSettingTint.orange, title: "「弹」按钮",
                                  subtitle: "在博主名上方显示发弹幕快捷按钮") {
-                        Toggle("「弹」按钮", isOn: $danmakuEntryOn).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("「弹」按钮", isOn: $danmakuEntryOn).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.danmakuEntry")
                     }
                 } header: { Text("弹幕") }
@@ -469,30 +413,30 @@ struct DYSettingsScreen: View {
                     }
                     .accessibilityIdentifier("douyin.hashtags.manage")
                     DDSettingRow(icon: "rectangle.landscape.rotate", tint: DDSettingTint.blue, title: "横屏时只放横屏内容", subtitle: "横着拿或展开大屏时") {
-                        Toggle("横屏时只放横屏内容", isOn: $landscapeOnly).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("横屏时只放横屏内容", isOn: $landscapeOnly).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("douyin.landscape.only")
                     }
                     DDSettingRow(icon: "rectangle.portrait.fill", tint: DDSettingTint.blue, title: "竖屏时固定 70% 竖屏视频", subtitle: "关掉按抖音推荐原顺序") {
-                        Toggle("竖屏时固定 70% 竖屏视频", isOn: $portraitMix).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("竖屏时固定 70% 竖屏视频", isOn: $portraitMix).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.portrait.mix")
                     }
                     DDSettingRow(icon: "dot.radiowaves.left.and.right", tint: DDSettingTint.blue, title: "推荐里插入直播间") {
-                        Toggle("推荐里插入直播间", isOn: $feedLive).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("推荐里插入直播间", isOn: $feedLive).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.feed.live")
                     }
                     DDSettingRow(icon: "megaphone.fill", tint: DDSettingTint.blue, title: "推荐里显示广告") {
-                        Toggle("推荐里显示广告", isOn: $feedAds).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("推荐里显示广告", isOn: $feedAds).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.feed.ads")
                     }
                     DDSettingRow(icon: "cart.fill", tint: DDSettingTint.blue, title: "显示视频商品", subtitle: "带货视频上的小黄车") {
-                        Toggle("显示视频商品（小黄车）", isOn: $feedProduct).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("显示视频商品（小黄车）", isOn: $feedProduct).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.feed.product")
                     }
                 } header: { Text("推荐") }
 
                 Section {
                     DDSettingRow(icon: "bell.badge.fill", tint: DDSettingTint.red, title: "应用内私信通知", subtitle: "App 内收到私信时顶部弹横幅") {
-                        Toggle("应用内私信通知", isOn: $dmNotifications).labelsHidden().tint(Color(uiColor: .systemGreen))
+                        Toggle("应用内私信通知", isOn: $dmNotifications).labelsHidden().tint(DDSettingTint.toggle)
                             .accessibilityIdentifier("settings.dm.notify")
                     }
                     NavigationLink {
@@ -549,47 +493,23 @@ struct DYSettingsScreen: View {
     }
 }
 
-/// v11 设置页背景：深邃渐变 + 顶部一点暖光，分组卡片保持系统 insetGrouped 的圆角
+/// 设置页背景：抖音官方设置页同款干净深色底 + 顶部极淡品牌色光晕，不使用高开销的多层模糊光斑。
 private struct DDSettingBackdrop: View {
     @Environment(\.colorScheme) private var scheme
-    var style: DYSettingsV12Style = .glass
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             Color(uiColor: .systemGroupedBackground)
-            switch style {
-            case .glass:
-                Group {
-                    LinearGradient(colors: scheme == .dark
-                                   ? [Color(red: 0.10, green: 0.09, blue: 0.13), Color(red: 0.04, green: 0.04, blue: 0.055), Color(red: 0.02, green: 0.02, blue: 0.03)]
-                                   : [Color(red: 0.96, green: 0.97, blue: 1.0), Color(red: 0.95, green: 0.95, blue: 0.97)],
-                                   startPoint: .top, endPoint: .bottom)
-                    RadialGradient(colors: [Color(red: 1, green: 0.17, blue: 0.33).opacity(scheme == .dark ? 0.12 : 0.06), .clear],
-                                   center: .topTrailing, startRadius: 10, endRadius: 420)
-                }
-            case .minimal:
-                LinearGradient(colors: scheme == .dark
-                               ? [Color(red: 0.075, green: 0.075, blue: 0.085), Color(red: 0.045, green: 0.045, blue: 0.052)]
-                               : [Color(red: 0.97, green: 0.97, blue: 0.98), Color(red: 0.94, green: 0.94, blue: 0.955)],
-                               startPoint: .top, endPoint: .bottom)
-            case .dashboard:
-                Group {
-                    LinearGradient(colors: scheme == .dark
-                                   ? [Color(red: 0.12, green: 0.10, blue: 0.14), Color(red: 0.055, green: 0.05, blue: 0.075), Color(red: 0.025, green: 0.025, blue: 0.035)]
-                                   : [Color(red: 0.97, green: 0.96, blue: 1.0), Color(red: 0.94, green: 0.95, blue: 0.98)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                    RadialGradient(colors: [DYV12Palette.accent.opacity(scheme == .dark ? 0.2 : 0.09), .clear],
-                                   center: .topTrailing, startRadius: 10, endRadius: 520)
-                    RadialGradient(colors: [Color(red: 0.22, green: 0.55, blue: 1.0).opacity(scheme == .dark ? 0.1 : 0.05), .clear],
-                                   center: .bottomLeading, startRadius: 20, endRadius: 430)
-                }
-            }
+            LinearGradient(colors: [DDSettingTint.toggle.opacity(scheme == .dark ? 0.07 : 0.035), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 220)
         }
         .ignoresSafeArea()
     }
 }
 
-/// 设置图标块只用这 5 个系统色（苹果设置同款），按分组定色，不一行一个色
+/// 设置页强调色：开关与品牌点缀统一用抖音玫红，其余强调色保持系统语义色
 enum DDSettingTint {
+    static let toggle = Color(red: 1.0, green: 0.20, blue: 0.33)
     static let gray = Color(uiColor: .systemGray)
     static let blue = Color(uiColor: .systemBlue)
     static let orange = Color(uiColor: .systemOrange)
@@ -597,8 +517,8 @@ enum DDSettingTint {
     static let red = Color(uiColor: .systemRed)
 }
 
-/// 设置行：苹果「设置」同款 29pt 渐变圆角图标块（白图标）+ 标题 / 小字说明 + 右侧控件（与 GuoDuo 同款）。
-/// `tint` 只传 DDSettingTint 这 5 个色，同一分组用同一色。
+/// 设置行：抖音官方设置同款纯文字清单行（52pt 高）+ 副标题说明 + 右侧控件。
+/// 保留 icon / tint 参数以兼容已有调用点，视觉上不再渲染彩色渐变图标块。
 struct DDSettingRow<Trailing: View>: View {
     let icon: String
     let tint: Color
@@ -607,20 +527,26 @@ struct DDSettingRow<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: DYV12Metrics.iconRegular, height: DYV12Metrics.iconRegular)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        HStack(alignment: .center, spacing: DYV12Metrics.elementSpacing) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body).foregroundStyle(.primary).layoutPriority(1)
-                if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(Color.ddSecondaryLabel) }
+                Text(title)
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .layoutPriority(1)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 12, weight: .regular))
+                        .foregroundStyle(Color.ddSecondaryLabel)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: DYV12Metrics.elementSpacing)
             trailing()
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
+        .frame(minHeight: DYV12Metrics.listRowHeight - 8)
     }
 }
 

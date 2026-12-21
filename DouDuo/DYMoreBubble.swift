@@ -19,7 +19,7 @@ import UIKit
         model.items = items()
         window?.isHidden = false
         DYLiveModel.log("DDMORE open n=\(model.items.count)")
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.55)) { model.open = true }
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) { model.open = true }
     }
 
     static func close() {
@@ -95,8 +95,8 @@ struct DYMoreBubbleView: View {
                         .padding(.leading, max(0, x))
                         .padding(.bottom, max(0, geo.size.height - bottomY))
                         .transition(.asymmetric(
-                            insertion: .scale(scale: 0.1, anchor: side ? .bottomTrailing : .bottom).combined(with: .opacity),
-                            removal: .scale(scale: 0.3, anchor: side ? .bottomTrailing : .bottom).combined(with: .opacity)))
+                            insertion: .scale(scale: 0.94, anchor: side ? .bottomTrailing : .bottom).combined(with: .opacity),
+                            removal: .scale(scale: 0.97, anchor: side ? .bottomTrailing : .bottom).combined(with: .opacity)))
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
@@ -109,20 +109,24 @@ struct DYMoreBubbleView: View {
 
     private func panel(tail: CGFloat, tailBottom: CGFloat) -> some View {
         let columns = Array(repeating: GridItem(.fixed(DYConceptMetrics.moreTile), spacing: 8), count: 3)
-        return VStack(alignment: .trailing, spacing: 10) {
-            HStack {
-                Text(model.title).font(.headline).foregroundStyle(theme.media.onMedia.color(for: scheme))
-                Spacer()
+        return VStack(alignment: .leading, spacing: DYV12Metrics.elementSpacing) {
+            HStack(spacing: 8) {
+                Text(model.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.media.onMedia.color(for: scheme))
+                Spacer(minLength: 8)
                 Button { DYMoreBubble.close() } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(theme.media.onMediaSecondary.color(for: scheme))
-                        .frame(width: 30, height: 30).contentShape(Circle())
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.white.opacity(0.08)))
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("收起")
                 .accessibilityIdentifier("douyin.more.close")
             }
-            .padding(.leading, 6)
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(model.items) { item in tile(item) }
             }
@@ -147,24 +151,22 @@ struct DYMoreBubbleView: View {
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 24, weight: .medium, design: .rounded))
+                    .font(.system(size: 24, weight: .regular, design: .rounded))
                     .foregroundStyle(on ? accent : theme.media.onMedia.color(for: scheme))
                     .frame(width: DYV12Metrics.iconLarge, height: DYV12Metrics.iconLarge)
                     .background {
                         RoundedRectangle(cornerRadius: DYV12Metrics.tileInnerRadius, style: .continuous)
-                            .fill(on ? accent.opacity(0.24) : theme.media.onMedia.color(for: scheme).opacity(0.10))
-                            .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 3)
+                            .fill(on ? accent.opacity(0.22) : Color.white.opacity(0.08))
                     }
                 Text(item.title)
-                    .font(.caption.weight(.medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.media.onMedia.color(for: scheme).opacity(on ? 1 : 0.86))
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(width: DYConceptMetrics.moreTile, height: 92)
+            .frame(width: DYConceptMetrics.moreTile, height: 88)
             .background {
                 RoundedRectangle(cornerRadius: DYV12Metrics.tileRadius, style: .continuous)
-                    .fill(on ? accent.opacity(0.12) : Color.white.opacity(scheme == .dark ? 0.055 : 0.08))
-                    .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 5)
+                    .fill(on ? accent.opacity(0.14) : Color.white.opacity(scheme == .dark ? 0.055 : 0.08))
             }
             .contentShape(RoundedRectangle(cornerRadius: DYV12Metrics.tileRadius, style: .continuous))
         }
@@ -203,16 +205,17 @@ private struct DYSheetBlurBackground: UIViewRepresentable {
     func updateUIView(_ uiView: UIVisualEffectView, context: Context) {}
 }
 
-/// 抖音新版长按菜单：底部毛玻璃抽屉 + 顶部 4 列分隔长卡片 + 3 列圆角方块卡片 + 底部列表卡片（倍速胶囊行 / 普通行）
+/// 抖音新版长按菜单：底部毛玻璃抽屉 + 顶部分隔快捷卡 + 3 列圆角方块 + 底部倍速 / 列表卡。
+/// 采用统一低对比卡片填充替代多层重阴影，减少长按弹出和滚动时的合成开销。
 struct DYUpstreamMoreSheet: View {
     let items: [DYConceptMoreItem]
     let onRate: (Double) -> Void
     let onClose: () -> Void
     @AppStorage("douyin_playback_rate_v1") private var rate = 1.0
 
-    private let accent = Color(red: 1.0, green: 0.20, blue: 0.31)
+    private let accent = Color(red: 1.0, green: 0.20, blue: 0.33)
     private let speeds: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
-    private let cardFill = Color.white.opacity(0.09)
+    private let cardFill = Color.white.opacity(0.075)
 
     private func find(_ id: String) -> DYConceptMoreItem? { items.first { $0.id == id } }
 
@@ -237,17 +240,22 @@ struct DYUpstreamMoreSheet: View {
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 10) {
+            VStack(spacing: DYV12Metrics.elementSpacing) {
                 if !topItems.isEmpty { topCard }
                 if !tileItems.isEmpty { tileGrid }
                 if speedItem != nil || !listItems.isEmpty { listCard }
             }
             .padding(.horizontal, 16)
-            // 顶部给系统拖动指示条留位，去掉「更多」标题和关闭钮后不再留多余空带
-            .padding(.top, 26)
-            .padding(.bottom, 12)
+            .padding(.top, 24)
+            .padding(.bottom, 16)
         }
-        .background(DYSheetBlurBackground().ignoresSafeArea())
+        .background(alignment: .top) {
+            ZStack {
+                DYSheetBlurBackground().ignoresSafeArea()
+                LinearGradient(colors: [Color.white.opacity(0.035), .clear], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
+        }
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("douyin.morePanel")
@@ -257,51 +265,48 @@ struct DYUpstreamMoreSheet: View {
         HStack(spacing: 0) {
             ForEach(Array(topItems.enumerated()), id: \.element.id) { idx, item in
                 if idx > 0 {
-                    Rectangle().fill(Color.white.opacity(0.10)).frame(width: 1, height: 36)
+                    Rectangle().fill(Color.white.opacity(0.08)).frame(width: 0.5, height: 32)
                 }
-                sheetButton(item, height: 76) {
+                sheetButton(item, height: 72) {
                     VStack(spacing: 8) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 28, weight: .regular))
+                            .font(.system(size: 24, weight: .regular))
                             .foregroundStyle(color(item))
+                            .frame(width: 28, height: 28)
                         Text(item.title)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.92))
-                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.9))
+                            .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
             }
         }
-        .frame(height: 78)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(cardFill)
-                .shadow(color: .black.opacity(0.20), radius: 14, x: 0, y: 7)
-        }
+        .frame(height: 74)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(cardFill))
     }
 
     private var tileGrid: some View {
         let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
         return LazyVGrid(columns: cols, spacing: 8) {
             ForEach(tileItems) { item in
-                sheetButton(item, height: 88) {
-                    VStack(spacing: 8) {
+                sheetButton(item, height: 84) {
+                    VStack(spacing: 7) {
                         Image(systemName: item.icon)
-                            .font(.system(size: DYV12Metrics.iconRegular, weight: .regular))
+                            .font(.system(size: 24, weight: .regular))
                             .foregroundStyle(color(item))
+                            .frame(width: 28, height: 28)
                         Text(item.title)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.92))
-                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.9))
+                            .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .background {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(item.isOn == true ? accent.opacity(0.20) : cardFill)
-                        .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 5)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(item.isOn == true ? accent.opacity(0.18) : cardFill)
                 }
                 .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
             }
@@ -311,25 +316,27 @@ struct DYUpstreamMoreSheet: View {
     private var listCard: some View {
         VStack(spacing: 0) {
             if speedItem != nil {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Image(systemName: "speedometer")
-                        .font(.system(size: 19, weight: .regular))
-                        .foregroundStyle(.white)
-                        .frame(width: 26)
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .frame(width: 24)
                     Text("倍速")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(.white)
                     Spacer(minLength: 4)
-                    HStack(spacing: 0) {
+                    HStack(spacing: 4) {
                         ForEach(speeds, id: \.self) { v in
+                            let on = abs(v - rate) < 0.01
                             Button { onRate(v) } label: {
                                 Text(v == 1 ? "1.0" : String(format: "%g", v))
-                                    .font(.system(size: 12, weight: abs(v - rate) < 0.01 ? .bold : .medium).monospacedDigit())
-                                    .foregroundStyle(abs(v - rate) < 0.01 ? accent : Color.white.opacity(0.55))
+                                    .font(.system(size: 12, weight: on ? .bold : .medium).monospacedDigit())
+                                    .foregroundStyle(on ? accent : Color.white.opacity(0.62))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, 3)
-                                    .frame(minWidth: 22, minHeight: 34)
+                                    .padding(.horizontal, 6)
+                                    .frame(minWidth: 28, minHeight: 28)
+                                    .background(Capsule().fill(on ? accent.opacity(0.18) : Color.clear))
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -338,44 +345,40 @@ struct DYUpstreamMoreSheet: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(1)
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 54)
+                .padding(.horizontal, 16)
+                .frame(height: 52)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("douyin.quick.speed")
                 if !listItems.isEmpty { divider }
             }
             ForEach(Array(listItems.enumerated()), id: \.element.id) { idx, item in
                 if idx > 0 { divider }
-                sheetButton(item, height: 50) {
+                sheetButton(item, height: 52) {
                     HStack(spacing: 12) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 19, weight: .regular))
-                            .foregroundStyle(.white)
-                            .frame(width: 26)
+                            .font(.system(size: 18, weight: .regular))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .frame(width: 24)
                         Text(item.title)
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(.white)
                         Spacer()
                         if item.id == "douyin.settings" {
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.4))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.36))
                         }
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(cardFill)
-                .shadow(color: .black.opacity(0.20), radius: 14, x: 0, y: 7)
-        }
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(cardFill))
     }
 
     private var divider: some View {
-        Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.6).padding(.horizontal, 14)
+        Rectangle().fill(Color.white.opacity(0.07)).frame(height: 0.5).padding(.leading, 56)
     }
 
     private func color(_ item: DYConceptMoreItem) -> Color {

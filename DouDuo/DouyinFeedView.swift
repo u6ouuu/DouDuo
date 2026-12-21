@@ -3061,7 +3061,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
         // 横屏矮屏时圆钮列已收紧（见 DYDetachedRail），占位高度用同一套常量算：
         // 顶部模块入口圆钮 + 间距 + 「视频圆钮列（默认 4 颗：赞/评/藏/转；开了双击打开评论则 3 颗）+ 组间距 + 更多圆钮」
         let short = vSize == .compact
-        let slots = doubleTapComments ? 3 : 4
+        let slots = (doubleTapComments ? 3 : 4) + (videoLandscape.active ? 0 : 1)
         let groupHeight = DYDetachedRail.columnHeight(slots: slots, short: short, groupSpacing: theme.media.actionGroupSpacing)
         let railHeight = DDRailMetrics.entryDiameter + DYDetachedRail.itemSpacing(short: short) + groupHeight
         return DYAdaptiveActionRail { edge in
@@ -3124,8 +3124,9 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
             let h = screen.size.height
             // 直板机横屏收起了导航胶囊：不用再给它让位，按整屏高度取尺寸、上下居中
             let navHidden = hidesConceptNavForLandscape
-            let layout = navHidden ? DYConceptRailLayout.fitting(h - 24, avatar: false)
-                                   : DYConceptRailLayout.forScreen(height: h, avatar: false)
+            let fullscreenRow = !videoLandscape.active
+            let layout = navHidden ? DYConceptRailLayout.fitting(h - 24, avatar: false, landscape: fullscreenRow)
+                                   : DYConceptRailLayout.forScreen(height: h, avatar: false, landscape: fullscreenRow)
             DDBoostFade {
                 if let actions { actions.id(entry.map { "\($0.tab)-\($0.id)" } ?? "live-channel") }
             }
@@ -5291,28 +5292,6 @@ struct DYUpstreamVideoPage: View {
                     .padding(.top, max(insets.top, 12) + 4)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            // 像抖音一样的独立横屏按钮：不用先进长按菜单
-            if !videoLandscape.active, !commentsOpen, !immersed, !showMoreSheet {
-                Button { videoLandscape.enter() } label: {
-                    Image(systemName: "rectangle.landscape.rotate")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(fg)
-                        .frame(width: 38, height: 38)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .background(Circle().fill(.black.opacity(0.26)))
-                        .shadow(color: .black.opacity(0.26), radius: 9, y: 4)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .opacity(chromeHidden || boost.boosting ? 0 : 1)
-                .allowsHitTesting(!chromeHidden && !boost.boosting)
-                .padding(.trailing, max(insets.trailing, 12))
-                .padding(.top, max(insets.top, DYDuoMetrics.windowSafeTop) + 52)
-                .accessibilityLabel("横屏观看")
-                .accessibilityIdentifier("douyin.video.landscape.enter")
-            }
-        }
         .overlay(alignment: .bottom) {
             if dm.showInput, !videoLandscape.active, rootRailTab == nil || onBack != nil {
                 DYDanmakuBar(model: dm, focused: $danmakuFocused, onSend: sendDanmaku).padding(.bottom, max(insets.bottom, 12) + 6)
@@ -5605,7 +5584,7 @@ struct DYUpstreamVideoPage: View {
     private func conceptStandaloneRail(_ fg: Color) -> some View {
         GeometryReader { screen in
             let h = screen.size.height
-            let layout = DYConceptRailLayout.forScreen(height: h, avatar: false)
+            let layout = DYConceptRailLayout.forScreen(height: h, avatar: false, landscape: !videoLandscape.active)
             VStack(spacing: theme.media.actionGroupSpacing) {
                 // v9：返回键统一移到左上角（不再放在点赞上面）
                 if !chromeMode.bottomActions { conceptColumn(fg) }
@@ -5698,6 +5677,13 @@ struct DYUpstreamVideoPage: View {
     private func conceptColumn(_ fg: Color) -> some View {
         let l = conceptRailLayout
         return VStack(spacing: l.spacing) {
+            if !videoLandscape.active {
+                DYConceptRailButton(icon: "rectangle.landscape.rotate", text: "", tint: fg,
+                                    id: "douyin.video.landscape.enter", name: "横屏观看",
+                                    scale: l.glyph, number: l.number, blocksTap: { boost.blocksTap }) {
+                    videoLandscape.enter()
+                }
+            }
             DYConceptRailButton(icon: "heart.fill", text: DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
                                 tint: liked ? theme.status.danger.color(for: scheme) : fg, id: "douyin.like", name: "点赞",
                                 scale: l.glyph, number: l.number, blocksTap: { boost.blocksTap }, action: likeWithHUD)
@@ -5731,10 +5717,14 @@ struct DYUpstreamVideoPage: View {
     }
 
     private func railSlots(_ fg: Color) -> [DYRailSlot] {
-        var out = [
-            DYRailSlot(id: "douyin.like", icon: liked ? "heart.fill" : "heart", text: DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
-                       tint: liked ? theme.status.danger.color(for: scheme) : fg, action: onLike),
-        ]
+        var out: [DYRailSlot] = []
+        if !videoLandscape.active {
+            // 官方式独立圆钮列：全屏观看放在点赞正上方
+            out.append(DYRailSlot(id: "douyin.video.landscape.enter", icon: "rectangle.landscape.rotate",
+                                  tint: fg, label: "横屏观看") { videoLandscape.enter() })
+        }
+        out.append(DYRailSlot(id: "douyin.like", icon: liked ? "heart.fill" : "heart", text: DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
+                              tint: liked ? theme.status.danger.color(for: scheme) : fg, action: onLike))
         // 评论键：默认保留（官方原样）；开了「设置 → 播放 → 双击打开评论」才收起（改双击画面打开）
         if !doubleTapComments {
             out.append(DYRailSlot(id: "douyin.comments", icon: "ellipsis.bubble", text: DYFormat.count(item.stats.comment),
@@ -6085,7 +6075,7 @@ struct DYClassicVideoPage: View {
                         let window = videoWindow?.bounds ?? frame
                         // 贴屏幕右缘，列中心对齐屏幕中心，坐在右下角导航胶囊上方（按窗口算，页面本身可能没到屏幕边）。
                         // 外屏横放等矮屏：按可用高度自动收行距、缩图标和头像，整列塞进导航胶囊上方。
-                        let layout = DYConceptRailLayout.forScreen(height: window.height)
+                        let layout = DYConceptRailLayout.forScreen(height: window.height, landscape: !videoLandscape.active)
                         conceptRail(fg, layout: layout)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                             .padding(.trailing, max(0, DYConceptMetrics.edge + frame.maxX - window.maxX))
@@ -6308,6 +6298,10 @@ struct DYClassicVideoPage: View {
         VStack(spacing: l.spacing) {
             conceptAvatar(l)
                 .padding(.bottom, l.avatarGap)   // 关注加号压在头像下沿，给它留位
+            if !videoLandscape.active {
+                conceptRailItem("rectangle.landscape.rotate", "", tint: fg,
+                                "douyin.video.landscape.enter", "横屏观看", l) { videoLandscape.enter() }
+            }
             conceptRailItem("heart.fill", DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
                             tint: liked ? theme.status.danger.color(for: scheme) : fg, "douyin.like", "点赞", l, likeWithHUD)
             conceptRailItem("ellipsis.bubble.fill", DYFormat.count(item.stats.comment), tint: fg, "douyin.comments", "评论", l, onComments)
