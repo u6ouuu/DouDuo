@@ -6075,7 +6075,7 @@ struct DYClassicVideoPage: View {
                         let window = videoWindow?.bounds ?? frame
                         // 贴屏幕右缘，列中心对齐屏幕中心，坐在右下角导航胶囊上方（按窗口算，页面本身可能没到屏幕边）。
                         // 外屏横放等矮屏：按可用高度自动收行距、缩图标和头像，整列塞进导航胶囊上方。
-                        let layout = DYConceptRailLayout.forScreen(height: window.height, landscape: !videoLandscape.active)
+                        let layout = DYConceptRailLayout.forScreen(height: window.height)
                         conceptRail(fg, layout: layout)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                             .padding(.trailing, max(0, DYConceptMetrics.edge + frame.maxX - window.maxX))
@@ -6298,10 +6298,6 @@ struct DYClassicVideoPage: View {
         VStack(spacing: l.spacing) {
             conceptAvatar(l)
                 .padding(.bottom, l.avatarGap)   // 关注加号压在头像下沿，给它留位
-            if !videoLandscape.active {
-                conceptRailItem("rectangle.landscape.rotate", "", tint: fg,
-                                "douyin.video.landscape.enter", "横屏观看", l) { videoLandscape.enter() }
-            }
             conceptRailItem("heart.fill", DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
                             tint: liked ? theme.status.danger.color(for: scheme) : fg, "douyin.like", "点赞", l, likeWithHUD)
             conceptRailItem("ellipsis.bubble.fill", DYFormat.count(item.stats.comment), tint: fg, "douyin.comments", "评论", l, onComments)
