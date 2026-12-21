@@ -1144,6 +1144,8 @@ struct DYHingeStateRoot: ViewModifier {
 final class DYWindowInsets {
     static let shared = DYWindowInsets()
     private(set) var insets = UIEdgeInsets.zero
+    /// 首次拿到真实窗口安全区之前先别画顶栏，避免冷启动第一帧顶栏被画到状态栏上面再掉下来。
+    private(set) var isReady = false
     @ObservationIgnored private var pending = false
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
@@ -1167,6 +1169,7 @@ final class DYWindowInsets {
             let v = UIApplication.shared.connectedScenes
                 .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets ?? .zero
             if v != insets { insets = v }
+            if !isReady { isReady = true }
         }
     }
 }

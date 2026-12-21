@@ -2280,7 +2280,8 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
             layoutRoot
                 .ignoresSafeArea(edges: [.top, .horizontal])
                 .environment(\.dyRootRailTab, (railMode && tab != .live) ? tab : nil)
-            if !railMode, !(tab == .live && (live.clean || live.entered)), !commentsOpen, !immersiveOn, !videoLandscape.active {
+            if !railMode, DYWindowInsets.shared.isReady,
+               !(tab == .live && (live.clean || live.entered)), !commentsOpen, !immersiveOn, !videoLandscape.active {
                 VStack(spacing: 6) {
                     topBar
                 }
@@ -3229,7 +3230,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     @AppStorage(DYOrientationLock.key) private var conceptOrientation = DYOrientationLock.auto.rawValue
     @AppStorage(DYVideoFit.preferenceKey) private var conceptFill = DYVideoFit.defaultFillWidth
 
-    /// 概念简洁「更多」对话框：关注 / 搜索 / 沉浸，再接铺满、静音、听书、连播和设置
+    /// 概念简洁「更多」对话框：关注 / 搜索 / 沉浸，再接铺满、静音、听视频、连播和设置
     private var conceptRailMoreItems: [DYConceptMoreItem] {
         var out: [DYConceptMoreItem] = [
             DYConceptMoreItem(id: "douyin.concept.follow", title: "关注", icon: tab == .follow ? "person.2.fill" : "person.2") {
@@ -3243,7 +3244,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                               isOn: conceptFill, closes: false) { conceptFill.toggle() },
             DYConceptMoreItem(id: "douyin.quick.muted", title: "静音", icon: conceptMuted ? "speaker.slash.fill" : "speaker.wave.2",
                               isOn: conceptMuted, closes: false) { conceptMuted.toggle() },
-            DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听书", icon: "headphones",
+            DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听视频", icon: "headphones",
                               isOn: conceptBgPlay, closes: false) { conceptBgPlay.toggle() },
             DYConceptMoreItem(id: "douyin.quick.autonext", title: "连播", icon: "play.square.stack",
                               isOn: conceptAutoNext, closes: false) { conceptAutoNext.toggle() },
@@ -5003,7 +5004,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
         out += [
             DYConceptMoreItem(id: "douyin.quick.muted", title: "静音", icon: muted ? "speaker.slash" : "speaker.wave.2",
                               isOn: muted, closes: false) { muted.toggle() },
-            DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听书", icon: "headphones",
+            DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听视频", icon: "headphones",
                               isOn: bgPlay, closes: false) { bgPlay.toggle() },
             DYConceptMoreItem(id: "douyin.quick.autonext", title: "连播", icon: "play.square.stack",
                               isOn: autoNext, closes: false) { autoNext.toggle() },
@@ -5262,9 +5263,9 @@ struct DYUpstreamVideoPage: View {
                     // 胶囊靠左：让位改到左边（TikTok 概念版只有导航胶囊一根）
                     .padding(.leading, chromeMode.bottomActions && capsuleOnLeft
                                  ? DYConceptMetrics.trailingReserve - chromeSidePadding : 0)
-                    // 简洁/极简没有底部进度条（进度画在入口外圈），底部不用再给它留 36pt（issue #4）
+                    // 简洁/极简没有底部进度条（进度画在入口外圈）；底部再让出右下角全屏圆钮的高度。
                     .padding(.bottom, chromeMode.bottomActions ? DYTikTokBar.bottom(insets.bottom)
-                                                               : max(insets.bottom, 18) + (item.images.isEmpty ? 8 : 24))
+                                                               : max(insets.bottom, 18) + (item.images.isEmpty ? 64 : 24))
                 }
                 // 长按加速时淡出按钮和信息，画面干净；不禁用了点击区，手指按在按钮上也能继续加速。
                 .opacity(boost.boosting ? 0 : 1)
@@ -5293,11 +5294,45 @@ struct DYUpstreamVideoPage: View {
                     }
                 }
                 .padding(.horizontal, chromeSidePadding)
-                .padding(.bottom, max(insets.bottom, 18) + (item.images.isEmpty ? 36 : 24))
+                .padding(.bottom, max(insets.bottom, 18) + (item.images.isEmpty ? 62 : 24))
                 .opacity(boost.boosting ? 0 : 1)
                 .animation(.easeOut(duration: 0.15), value: boost.boosting)
             }
+            if !videoLandscape.active, item.images.isEmpty, !commentsOpen, !chromeMode.bottomActions, !chromeHidden {
+                landscapeFloatingButton(fg)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, chromeSidePadding + max(0, (actionColumnWidth - 50) / 2))
+                    .padding(.bottom, max(insets.bottom, 18) + 2)
+                    .opacity(boost.boosting ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: boost.boosting)
+            }
         }
+    }
+
+    /// 全屏入口：右下角安全区上方独立圆钮，和右侧按钮列同一竖轴；简洁 / 极简进度环套在它外圈。
+    /// 进入用四角向外扩张角标，全屏内退出按钮用向内收拢角标。
+    private func landscapeFloatingButton(_ fg: Color) -> some View {
+        ZStack {
+            Button {
+                DYHaptics.light()
+                withAnimation(.easeOut(duration: 0.2)) { videoLandscape.enter() }
+            } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(fg)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(DYPressButtonStyle())
+            .ddMediaGlassCircle()
+            if chromeMode.usesRail && !usesOfflineFile {
+                DDRailProgressRing(show: isCurrent, fg: fg)
+            }
+        }
+        .frame(width: 50, height: 50)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("全屏观看")
+        .accessibilityIdentifier("douyin.video.landscape.enter")
     }
 
     @ViewBuilder
@@ -5411,7 +5446,8 @@ struct DYUpstreamVideoPage: View {
             fullscreenChromeVisible = true
             showMoreSheet = false
             DYFullscreenMenuState.shared.blocksPaging = false
-            if videoLandscape.active { videoLandscape.reset() }
+            // 全屏中向下滑切到下一条：保持横屏全屏，不再退回竖屏；
+            // 真正离开视频页时由 onDisappear / reset 退出全屏。
         }
         if c, onBack == nil { DYBoostRouter.shared.adopt(boost) }
     }
@@ -5825,11 +5861,8 @@ struct DYUpstreamVideoPage: View {
 
     private func railSlots(_ fg: Color) -> [DYRailSlot] {
         var out: [DYRailSlot] = []
-        // v14：全屏入口放回右侧圆钮列顶部，不再压在顶部头像区域被遮挡；与点赞同一套圆形底衬。
-        if item.images.isEmpty, !videoLandscape.active, !commentsOpen {
-            out.append(DYRailSlot(id: "douyin.video.landscape.enter", icon: "rectangle.landscape.rotate",
-                                  tint: fg, label: "全屏观看", iconScale: 0.78) { videoLandscape.enter() })
-        }
+        // v15：全屏入口移出按钮列，单独放在右下角安全区上方（与按钮列同一竖轴），
+        // 这样简洁 / 极简和标准模式的旋转 / 点赞 / 收藏 / 分享位置完全一致。
         out.append(DYRailSlot(id: "douyin.like", icon: liked ? "heart.fill" : "heart", text: DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
                               tint: liked ? theme.status.danger.color(for: scheme) : fg, action: onLike))
         // 评论键：默认保留（官方原样）；开了「设置 → 播放 → 双击打开评论」才收起（改双击画面打开）
@@ -5853,7 +5886,7 @@ struct DYUpstreamVideoPage: View {
 
     
 
-    /// 不感兴趣 / 下载 / 铺满 / 倍速 / 静音 / 听书 / 连播 / 方向 / 稍后再看 / 沉浸 / 发弹幕 / 设置
+    /// 不感兴趣 / 下载 / 铺满 / 倍速 / 静音 / 听视频 / 连播 / 方向 / 稍后再看 / 沉浸 / 发弹幕 / 设置
     private var moreItems: [DYConceptMoreItem] {
         var out: [DYConceptMoreItem] = []
         if chromeMode.usesRail {
@@ -5885,7 +5918,7 @@ struct DYUpstreamVideoPage: View {
         out += [
             DYConceptMoreItem(id: "douyin.quick.muted", title: "静音", icon: muted ? "speaker.slash" : "speaker.wave.2",
                               isOn: muted, closes: false) { muted.toggle() },
-            DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听书", icon: "headphones",
+            DYConceptMoreItem(id: "douyin.quick.bgplay", title: "听视频", icon: "headphones",
                               isOn: bgPlay, closes: false) { bgPlay.toggle() },
             DYConceptMoreItem(id: "douyin.quick.autonext", title: "连播", icon: "play.square.stack",
                               isOn: autoNext, closes: false) { autoNext.toggle() },
@@ -5920,7 +5953,7 @@ struct DYUpstreamVideoPage: View {
         return out
     }
 
-    /// 全屏内嵌菜单：过滤搜索、不感兴趣、沉浸、静音、发弹幕、倍速；保留复制文案、下载、铺满、听书、稍后再看、连播、设置 + 定时关闭 / 循环播放。
+    /// 全屏内嵌菜单：过滤搜索、不感兴趣、沉浸、静音、发弹幕、倍速；保留复制文案、下载、铺满、听视频、稍后再看、连播、设置 + 定时关闭 / 循环播放。
     private var fullscreenMoreItems: [DYConceptMoreItem] {
         let hidden: Set<String> = ["douyin.more.search", "douyin.dislike", "douyin.immersive",
                                    "douyin.quick.muted", "douyin.danmaku.open", "douyin.quick.speed"]
@@ -7115,7 +7148,7 @@ struct DYCommentPanel: View {
             .background(Capsule().fill(active ? accent : Color.primary.opacity(scheme == .dark ? 0.12 : 0.06)))
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DYPressButtonStyle())
         .fixedSize(horizontal: true, vertical: true)
         .disabled(!hasCommentContent || sending || imageLoading)
         .padding(.leading, 2)
@@ -7264,6 +7297,46 @@ struct DYCommentPanel: View {
         .padding(.bottom, max(usesClassicComments ? 18 : 10, bottomSafeArea + 6))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("douyin.comments.composer")
+        // 聚焦输入时，相册 / @ / 表情收到键盘上方工具栏（官方抖音同款）；输入栏右侧只留「发送」。
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                PhotosPicker(selection: $pickedPhoto, matching: .images, photoLibrary: .shared()) {
+                    Image(systemName: "photo")
+                        .font(.system(size: 19, weight: .regular))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(DYPressButtonStyle())
+                .disabled(sending)
+                .accessibilityLabel("添加图片")
+                .accessibilityIdentifier("douyin.comment.toolbar.photo")
+                Button {
+                    draft += "@"
+                } label: {
+                    Image(systemName: "at")
+                        .font(.system(size: 19, weight: .regular))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(DYPressButtonStyle())
+                .accessibilityLabel("提及好友")
+                .accessibilityIdentifier("douyin.comment.toolbar.mention")
+                Button {
+                    showEmoji.toggle()
+                    if showEmoji { inputFocused = false }
+                    if showEmoji, emojis.isEmpty { Task { emojis = await bridge.emojiList() } }
+                } label: {
+                    Image(systemName: showEmoji ? "keyboard" : "face.smiling")
+                        .font(.system(size: 19, weight: .regular))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(DYPressButtonStyle())
+                .accessibilityLabel(showEmoji ? "收起表情" : "表情")
+                .accessibilityIdentifier("douyin.comment.toolbar.emoji")
+                Spacer(minLength: 0)
+            }
+        }
         .task { await DYEmojiStore.shared.load(bridge: bridge) }
         .task {
             guard mySec == nil, let me = try? await bridge.selfProfile() else { return }

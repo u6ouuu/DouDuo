@@ -43,7 +43,7 @@ struct DYVideoOptionsPanel: View {
                         }
                         shortcut("静音", icon: muted ? "speaker.slash" : "speaker.wave.2",
                                  selected: muted, id: "douyin.options.muted") { muted.toggle() }
-                        shortcut("听书模式", icon: "headphones",
+                        shortcut("听视频模式", icon: "headphones",
                                  selected: backgroundPlay, id: "douyin.options.bgplay") { backgroundPlay.toggle() }
                         shortcut("自动连播", icon: "play.square.stack",
                                  selected: autoNext, id: "douyin.options.autonext") { autoNext.toggle() }
@@ -82,9 +82,14 @@ struct DYVideoOptionsPanel: View {
                         .padding(16)
                         if let onSendDanmaku {
                             Divider().padding(.leading, 16)
-                            Button("发弹幕", systemImage: "text.bubble") {
+                            Button {
                                 dismiss()
                                 onSendDanmaku()
+                            } label: {
+                                HStack(spacing: 10) {
+                                    DYDanmakuGlyph(size: 18)
+                                    Text("发弹幕")
+                                }
                             }
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)

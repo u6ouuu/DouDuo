@@ -118,10 +118,11 @@ class V12Visuals(unittest.TestCase):
         i = FEED.index("private func railSlots(_ fg: Color)")
         j = FEED.index("private func rateTitle", i)
         block = FEED[i:j]
-        self.assertIn("douyin.video.landscape.enter", block)
-        self.assertIn("rectangle.landscape.rotate", block)
+        # v15：全屏入口移出圆钮列，改放右下角安全区上方独立圆钮；圆钮列首位与标准模式一致
+        self.assertNotIn("douyin.video.landscape.enter", block)
         page = FEED[FEED.index("struct DYUpstreamVideoPage"):FEED.index("struct DYClassicVideoPage")]
-        # v14：入口从顶栏右上移回右侧圆钮列顶部，不再使用 topTrailing 悬浮圆钮覆盖头像区
+        self.assertIn("landscapeFloatingButton(fg)", page)
+        self.assertIn("douyin.video.landscape.enter", page)
         self.assertNotIn(".overlay(alignment: .topTrailing) {\n            if item.images.isEmpty, !videoLandscape.active", page)
 
 

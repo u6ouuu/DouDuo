@@ -723,7 +723,13 @@ struct DYMessagesScreen: View {
     var startsOnMine = false
     /// 概念简洁：右下角换成首页那根导航胶囊（推荐 / 直播 / 信息 / 我的 / 更多），参数 = 当前是否在「我的」、切信息/我的
     var conceptNav: ((Bool, Int, @escaping (Bool) -> Void) -> AnyView)? = nil
-    @State private var showingMine = false
+    /// 用户在页内切过就以它为准；没切过时按 startsOnMine 决定。不用 onAppear 再改：
+    /// 有的系统版本上那一下没生效，点「我的」进来停在了信息页
+    @State private var mineChoice: Bool?
+    private var showingMine: Bool {
+        get { mineChoice ?? (startsOnMine && mineContent != nil) }
+        nonmutating set { mineChoice = newValue }
+    }
     /// 「我的」第一次切过去后就常驻（隐藏而不销毁），之后信息 ⇄ 我的来回切不再重建、不重拉资料和作品
     @State private var mineMounted = false
     let onWeb: (URL) -> Void
@@ -827,7 +833,6 @@ struct DYMessagesScreen: View {
             GeometryReader { safeGeometry in
                 messageContent
                     .onChange(of: safeGeometry.safeAreaInsets.top, initial: true) { _, value in messageTopInset = value }
-                    .onAppear { if startsOnMine, mineContent != nil { showingMine = true } }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("douyin.messages.root")
                     .modifier(DYSystemTabBar(hidden: !sidebarVisible && navigation.hasDetail && !keepsSharedChatDock,
@@ -894,15 +899,6 @@ struct DYMessagesScreen: View {
                             }
                             if navigation.hasDetail {
                                 ToolbarItem(placement: .cancellationAction) { detailBackButton }
-                            }
-                        }
-                        if navigation.isChat {
-                            if #unavailable(iOS 27.1) {
-                                // 右上角：头像胶囊（原左上角浮层）紧挨在「···」左边
-                                ToolbarItemGroup(placement: .primaryAction) {
-                                    chatToolbarHeader
-                                    chatOptionsButton
-                                }
                             }
                         }
                     }
@@ -989,6 +985,7 @@ struct DYMessagesScreen: View {
                     Task { try? await Task.sleep(for: .milliseconds(600)); await nativeChat.refreshLatest() }
                 }
             }
+            composer.detachedSend = Self.detachedChatSend
             composer.onImageSent = { [weak nativeChat] in
                 guard DYNativeChat.enabled, let nativeChat else { return }
                 nativeChat.bumpPolling()
@@ -1772,29 +1769,18 @@ struct DYMessagesScreen: View {
         }
     }
 
-    /// 右上角导航栏里的好友头像胶囊：头像 + 昵称（+ 火花 + 箭头），点开好友主页。
-    @ViewBuilder
-    private var chatToolbarHeader: some View {
-        if let row = selectedChat {
-            let author: DYAweme.Author? = row.kind == 1 && !(row.sec ?? "").isEmpty
-                ? .init(name: row.name, avatar: row.avatar, secUid: row.sec) : nil
-            DYChatHeader(row: row, maximumWidth: 188,
-                         onProfile: author.map { target in { chatAuthor = target } })
-                .tint(.primary)
-        }
-    }
-
     private var chatOptionsButton: some View {
         Button { showChatOptions = true } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(showChatOptions ? Color.black : Color.primary)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Color.primary.opacity(0.12)))
+                .background(Circle().fill(showChatOptions ? Color.white : Color.primary.opacity(0.12)))
+                .animation(.easeOut(duration: 0.16), value: showChatOptions)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-            .buttonStyle(.plain)
+            .buttonStyle(DYPressButtonStyle())
             .accessibilityLabel("更多")
             .accessibilityIdentifier("douyin.messages.more")
             .popover(isPresented: $showChatOptions) {
@@ -1911,7 +1897,7 @@ struct DYMessagesScreen: View {
         navigation.openChat(row.id, from: nil)
         composerAttachFailed = nil
         composer.setAccountScope(cache.accountScope)
-        composer.attachNative(id: row.id)
+        if !row.stranger { composer.attachNative(id: row.id) }
         composerAttach = Task { await attachComposer(row) }
         await nativeChat.open(row.id)
         markChatRead(row.id, fallbackLast: row.lastMessageID)
@@ -1945,6 +1931,31 @@ struct DYMessagesScreen: View {
         }
         guard let web = chatModel.web else { return }
         Task { await DYChatOpener.reportRead(rowID, web: web) }
+    }
+
+    /// 主私信网页一直没连上：另开一张后台私信网页代发（同续火花），网页还活着时回查送达再拆
+    private static func detachedChatSend(_ convID: String, _ text: String) async -> DYChatSendOutcome {
+        let c = try? await DYNativeIM.shared.conversation(convID)
+        var recent: [DYIMMessage] = []
+        if let c { recent = (try? await DYNativeIM.shared.recentMessages(c, limit: 30)) ?? [] }
+        let baseline = DYIMMessageBaseline(serverIDs: Set(recent.map(\.serverID)),
+                                           clientIDs: Set(recent.map(\.clientID).filter { !$0.isEmpty }))
+        let since = UInt64(Date().timeIntervalSince1970 * 1000)
+        var state: DYIMDelivery = .missing
+        let (outcome, _) = await DYChatWebSender.send(text, conversationID: convID) {
+            if let c {
+                state = await DYNativeIM.shared.deliveryState(c, clientID: "", text: text, since: since,
+                                                              baseline: baseline, attempts: 12)
+            } else {
+                try? await Task.sleep(for: .seconds(4))
+            }
+            return state == .delivered
+        }
+        switch outcome {
+        case .notSent: return .failed
+        case .submitted: return state == .delivered || c == nil ? .sent : .unconfirmed
+        case .unconfirmed: return state == .delivered ? .sent : .unconfirmed
+        }
     }
 
     /// 后台把私信网页切到这条会话并接上原生输入框；页面没准备好就重载一次私信页再试
@@ -2238,7 +2249,7 @@ struct DYMessagesScreen: View {
             if showsNativeChat, navigation.isChat, let row = selectedChat {
                 Color.ddMessageChatBackground
                 DYNativeChatView(model: nativeChat, row: row,
-                    topInset: messageTopInset + 10,
+                    topInset: messageTopInset + 58,
                     bottomInset: max(composerBarHeight, composer.height) + composer.bottomInset + 12 + chatKeyboardOverlap,
                     onVideo: { id in openSharedVideo(id) },
                     onPhoto: { urls, i in photo = DYPhotoViewerTarget(urls: urls, start: i) },
@@ -2269,6 +2280,14 @@ struct DYMessagesScreen: View {
                 }
                 .transition(.opacity)
                 .allowsHitTesting(true)
+            }
+        }
+        // v15：聊天页自绘顶栏（返回 + 居中头像胶囊 + 更多），不再挂在系统 toolbar 上。
+        // 系统 toolbar 在键盘弹出时会把右上角头像顶进状态栏/电池，「···」被挤出屏幕；
+        // 自绘顶栏固定在安全区下方，并垫一层顶部渐变，聊天内容不会透到灵动岛后面。
+        .overlay(alignment: .top) {
+            if #unavailable(iOS 27.1), navigation.isChat, let row = selectedChat {
+                chatTopBar(row)
             }
         }
         .overlay(alignment: .bottom) {
@@ -2547,6 +2566,48 @@ struct DYMessagesScreen: View {
                     Task { await DYChatWebBridge.closeOptions(web, id: id) }
                 }
             }
+    }
+
+    @ViewBuilder
+    private func chatTopBar(_ row: DYConversationRow) -> some View {
+        let author: DYAweme.Author? = row.kind == 1 && !(row.sec ?? "").isEmpty
+            ? .init(name: row.name, avatar: row.avatar, secUid: row.sec) : nil
+        HStack(spacing: 4) {
+            Button { if openingChat == nil { backFromMessage() } } label: {
+                Image(systemName: "chevron.backward")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.primary.opacity(0.12)))
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(DYPressButtonStyle())
+            .disabled(openingChat != nil)
+            .accessibilityLabel("返回")
+            .accessibilityIdentifier("douyin.messages.back")
+            Spacer(minLength: 4)
+            DYChatHeader(row: row, maximumWidth: 180,
+                         onProfile: author.map { target in { chatAuthor = target } })
+                .tint(.primary)
+            Spacer(minLength: 4)
+            chatOptionsButton
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, messageTopInset)
+        .frame(height: messageTopInset + 52, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .background {
+            LinearGradient(stops: [
+                .init(color: Color.ddMessageChatBackground, location: 0),
+                .init(color: Color.ddMessageChatBackground.opacity(0.94), location: 0.72),
+                .init(color: Color.ddMessageChatBackground.opacity(0), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("douyin.messages.chat.topbar")
     }
 
     private var rootBackButton: some View {

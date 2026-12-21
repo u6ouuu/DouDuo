@@ -3077,7 +3077,8 @@ struct DYMineScreen: View {
             }
         }
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(.bordered)
+        .buttonStyle(DYManageBarButtonStyle())
+        .opacity(ids.isEmpty || batchBusy ? 0.55 : 1)
         .disabled(ids.isEmpty || batchBusy)
         .overlay { if batchBusy { ProgressView() } }
         .frame(maxWidth: .infinity)
@@ -4100,4 +4101,24 @@ private struct DYSelfProfileBackdropPreview: View {
 extension EnvironmentValues {
     /// 外层已经把右侧安全区（系统竖栏那一列）划给内容区用：子视图别再按 safeAreaInsets.trailing 往回缩
     @Entry var dyTrailingColumnClaimed = false
+}
+
+
+/// 个人主页批量管理底栏按钮：浅/深色都保持清晰对比；禁用时仍能看清文字（只是变淡），
+/// 避免深色模式「可见范围 / 删除」变成接近背景的深字。操作按钮热区 44pt + 按压缩放。
+struct DYManageBarButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let isDelete = configuration.role == .destructive
+        let tint: Color = isDelete ? Color(red: 1.0, green: 0.36, blue: 0.38) : Color.primary
+        return configuration.label
+            .foregroundStyle(tint)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(Color.primary.opacity(0.12)))
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
 }

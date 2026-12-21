@@ -56,10 +56,11 @@ class V13(unittest.TestCase):
         i = FEED.index("private func railSlots(_ fg: Color)")
         j = FEED.index("private func rateTitle", i)
         block = FEED[i:j]
-        self.assertIn("douyin.video.landscape.enter", block)
-        self.assertIn("if item.images.isEmpty, !videoLandscape.active, !commentsOpen", block)
+        # v15：全屏入口改为右下角独立圆钮，不再插入圆钮列
+        self.assertNotIn("douyin.video.landscape.enter", block)
         page = FEED[FEED.index("struct DYUpstreamVideoPage"):FEED.index("struct DYClassicVideoPage")]
-        self.assertNotIn("if item.images.isEmpty, !videoLandscape.active, !commentsOpen, !chromeHidden", page)
+        self.assertIn("if !videoLandscape.active, item.images.isEmpty, !commentsOpen, !chromeMode.bottomActions, !chromeHidden", page)
+        self.assertIn("landscapeFloatingButton(fg)", page)
         self.assertNotIn("showsLandscape", CHROME)
         self.assertNotIn("landscape:", CHROME[CHROME.index("struct DYConceptRailLayout"):CHROME.index("struct DYConceptRailLayout") + 5000])
 

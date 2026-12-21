@@ -25,9 +25,11 @@ class V14(unittest.TestCase):
         i = FEED.index("private func railSlots(_ fg: Color)")
         j = FEED.index("private func rateTitle", i)
         block = FEED[i:j]
-        self.assertIn("douyin.video.landscape.enter", block)
-        self.assertIn("if item.images.isEmpty, !videoLandscape.active, !commentsOpen", block)
-        self.assertIn("iconScale: 0.78", block)
+        # v15：全屏入口移出圆钮列，改放右下角独立玻璃圆钮，进度环套在按钮外圈
+        self.assertNotIn("douyin.video.landscape.enter", block)
+        self.assertIn("landscapeFloatingButton(fg)", FEED)
+        self.assertIn("DDRailProgressRing(show: isCurrent, fg: fg)", FEED)
+        self.assertIn("arrow.up.left.and.arrow.down.right", FEED)
         self.assertIn("style: .glass", FEED)
         self.assertNotIn("DYCircleRailColumn(slots: railSlots(fg), blocksTap: { boost.blocksTap }, boost: boost, style: .plain)", FEED)
 
@@ -156,9 +158,9 @@ class V14(unittest.TestCase):
     def test_animation_and_perf_flags(self):
         self.assertIn("reduceMotion ? nil :", FEED)
         self.assertIn("CADisableMinimumFrameDurationOnPhone: true", PROJECT)
-        self.assertIn('CURRENT_PROJECT_VERSION: "163"', PROJECT)
-        self.assertIn('static let release = "v14"', SETTINGS)
-        self.assertIn("v14 全屏与私信体验优化", SETTINGS)
+        self.assertIn('CURRENT_PROJECT_VERSION: "164"', PROJECT)
+        self.assertIn('static let release = "v15"', SETTINGS)
+        self.assertIn("v15 合并官方 3.1.1", SETTINGS)
 
 if __name__ == "__main__":
     unittest.main()

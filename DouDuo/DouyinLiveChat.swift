@@ -687,51 +687,95 @@ struct DYLiveChatOverlay: View {
     @ObservedObject private var emoji = DYEmojiStore.shared
     static let nameColor = Color(red: 0.6, green: 0.85, blue: 1.0)
     private static let giftColor = Color(red: 1.0, green: 0.82, blue: 0.45)
+    @State private var holdingPagingLock = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            ForEach(messages.suffix(rows + 4)) { m in
-                row(m)
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(Capsule().fill(.black.opacity(m.kind == .member || m.kind == .like ? 0.22 : 0.32)))
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .accessibilityIdentifier("live.chat.\(m.kind.rawValue)")
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 5) {
+                    // 保留足够历史供回看；VStack 非懒加载，只有十几行时开销很低
+                    ForEach(messages.suffix(120)) { m in
+                        row(m)
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(Capsule().fill(.black.opacity(m.kind == .member || m.kind == .like ? 0.22 : 0.32)))
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .accessibilityIdentifier("live.chat.\(m.kind.rawValue)")
+                    }
+                    if let t = ticker {
+                        row(t)
+                            .padding(.horizontal, 9).padding(.vertical, 3)
+                            .background(Capsule().fill(.black.opacity(0.18)))
+                            .id(t.id)
+                            .transition(.opacity)
+                            .accessibilityIdentifier("live.chat.ticker")
+                    }
+                    Color.clear.frame(height: 1).id("live.chat.bottom")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let t = ticker {
-                row(t)
-                    .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(Capsule().fill(.black.opacity(0.18)))
-                    .id(t.id)
-                    .transition(.opacity)
-                    .accessibilityIdentifier("live.chat.ticker")
+            // 固定高度、贴底：多出来的往上滚，上沿 30% 渐隐（官方同款「虚化隐藏」）
+            .frame(height: CGFloat(rows) * Self.rowHeight, alignment: .bottom)
+            .defaultScrollAnchor(.bottom)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3),
+                                         .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))
+            .onAppear { proxy.scrollTo("live.chat.bottom", anchor: .bottom) }
+            .onChange(of: messages.last?.id) { _, _ in
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo("live.chat.bottom", anchor: .bottom)
+                }
             }
+            .onChange(of: messages.last?.count) { _, _ in
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo("live.chat.bottom", anchor: .bottom)
+                }
+            }
+            .onChange(of: ticker?.id) { _, _ in
+                proxy.scrollTo("live.chat.bottom", anchor: .bottom)
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { _ in lockChatPaging() }
+                    .onEnded { _ in releaseChatPagingSoon() }
+            )
         }
         .frame(maxWidth: 320, alignment: .leading)
-        // 固定高度、底对齐：多出来的往上被裁掉，上沿 30% 渐隐（官方同款「虚化隐藏」）
-        .frame(height: CGFloat(rows) * Self.rowHeight, alignment: .bottom)
-        .clipped()
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3),
-                                     .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))
-        .animation(.easeOut(duration: 0.25), value: messages.last?.id)
-        .animation(.easeOut(duration: 0.2), value: messages.last?.count)
-        .animation(.easeOut(duration: 0.2), value: ticker?.id)
-        .allowsHitTesting(false)
+        .contentShape(Rectangle())
+        .onDisappear {
+            holdingPagingLock = false
+            DYFullscreenMenuState.shared.blocksLiveChatPaging = false
+        }
         .accessibilityIdentifier("live.chat")
+    }
+
+    private func lockChatPaging() {
+        if !holdingPagingLock { holdingPagingLock = true }
+        if !DYFullscreenMenuState.shared.blocksLiveChatPaging {
+            DYFullscreenMenuState.shared.blocksLiveChatPaging = true
+        }
+    }
+
+    private func releaseChatPagingSoon() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            holdingPagingLock = false
+            DYFullscreenMenuState.shared.blocksLiveChatPaging = false
+        }
     }
 
     private func name(_ m: DYLiveIMEvent) -> Text {
         m.user.isEmpty ? Text("") : Text(m.user + (m.kind == .chat || m.kind == .emoji ? "：" : " ")).foregroundStyle(Self.nameColor)
     }
 
-    /// 昵称前的徽章（等级 / 粉丝团 / 管理），官方下发的图片，按宽高比排成 16pt 高
+    /// 昵称前的徽章（等级 / 粉丝团 / 管理），官方下发的图片：统一 14pt 高、限宽最大 46pt，不再出现巨大灯牌。
     @ViewBuilder private func badges(_ m: DYLiveIMEvent) -> some View {
         if !m.badges.isEmpty {
-            HStack(spacing: 3) {
+            HStack(spacing: 2) {
                 ForEach(m.badges, id: \.self) { b in
                     CachedAsyncImage(url: URL(string: b.url)) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
-                        .frame(width: 16 * min(max(b.aspect, 0.5), 4), height: 16)
+                        .frame(width: 14 * min(max(b.aspect, 0.5), 3.28), height: 14)
+                        .frame(maxHeight: 14)
                 }
             }
+            .fixedSize(horizontal: true, vertical: true)
             .accessibilityHidden(true)
         }
     }
@@ -767,7 +811,7 @@ struct DYLiveChatOverlay: View {
                 .font(.system(size: 14)).lineLimit(1)
         case .chat:
             HStack(alignment: .top, spacing: 4) {
-                badges(m).padding(.top, 1)
+                badges(m).padding(.top, 1.5)
                 (name(m) + emoji.rich(m.text).foregroundStyle(.white))
                     .font(.system(size: 15))
                     .lineLimit(2)

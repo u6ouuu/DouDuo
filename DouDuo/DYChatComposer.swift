@@ -30,33 +30,30 @@ struct DYChatComposer: View {
             }
             HStack(spacing: 0) {
                 if focused {
-                    // 系统键盘和多数第三方键盘没有「收起」键：输入时给一个写明「收起」的按钮
+                    // 系统键盘和多数第三方键盘没有「收起」键：只放一个 44pt 图标按钮，
+                    // 不再带「收起」文字胶囊去挤压占位文字，也不参与整栏布局动画（避免键盘收起残影）。
                     Button { focused = false } label: {
-                        HStack(spacing: 2) {
-                            Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-                            Text("收起").font(.caption)
-                        }
-                        .foregroundStyle(Color.ddSecondaryLabel)
-                        .padding(.horizontal, 9).frame(height: 32)
-                        .background(Capsule().fill(Color.white.opacity(0.12)))
-                        .contentShape(.rect)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Color.ddSecondaryLabel)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .padding(.leading, 8)
+                    .buttonStyle(DYPressButtonStyle())
+                    .padding(.leading, 2)
                     .accessibilityLabel("收起键盘")
                     .accessibilityIdentifier("douyin.messages.composer.hideKeyboard")
-                    .transition(.opacity)
                 }
                 DYChatTextEditor(text: model.text, active: active, editable: !model.working, focused: $focused, onEdit: model.edit)
                     .padding(.vertical, 8)
                     .overlay(alignment: .topLeading) {
-                        if model.text.isEmpty {
+                        if model.text.isEmpty && !focused {
                             Text("发送消息").font(.body).foregroundStyle(Color.ddSecondaryLabel)
                                 .padding(.top, 8).allowsHitTesting(false)
                                 .accessibilityHidden(true)
                         }
                     }
-                    .padding(.leading, focused ? 2 : 20).padding(.trailing, 6)
+                    .padding(.leading, focused ? 0 : 20).padding(.trailing, 6)
                 photoButton
                 emojiButton
                 action(.send, label: "发送", image: "MessageSend", size: 32)
@@ -70,7 +67,7 @@ struct DYChatComposer: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("douyin.messages.composer")
         }
-        .animation(.easeOut(duration: 0.15), value: focused)
+        // 只给表情面板过渡，输入栏本身不跟随 focused 做整栏布局动画，避免和键盘动画打架。
         .animation(.easeOut(duration: 0.2), value: emojiOpen)
         .onChange(of: active) { _, active in if !active { focused = false; emojiOpen = false } }
         .onChange(of: focused) { _, focused in
@@ -113,7 +110,7 @@ struct DYChatComposer: View {
             }
             .frame(width: 40, height: 44).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DYPressButtonStyle())
         .accessibilityLabel("发送图片")
         .accessibilityIdentifier("douyin.messages.composer.attachment")
         .disabled(model.working || !active || photoLoading)
@@ -145,7 +142,7 @@ struct DYChatComposer: View {
             }
             .frame(width: 40, height: 44).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DYPressButtonStyle())
         .accessibilityLabel(emojiOpen ? "收起表情" : "表情")
         .accessibilityIdentifier("douyin.messages.composer.emoji")
         .disabled(model.working || !active)
@@ -159,7 +156,7 @@ struct DYChatComposer: View {
             Image(image).resizable().scaledToFit().frame(width: size, height: size)
                 .frame(width: 40, height: 44).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DYPressButtonStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier("douyin.messages.composer." + action.rawValue)
         .disabled(model.working || !active)

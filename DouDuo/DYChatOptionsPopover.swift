@@ -16,17 +16,19 @@ struct DYChatOptionsPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("聊天设置").font(.headline)
-                Spacer()
-                Button("关闭", systemImage: "xmark") { dismiss() }
-                    .labelStyle(.iconOnly).frame(width: 44, height: 44)
-                    .accessibilityIdentifier("douyin.messages.options.close")
-            }
-            .padding(.leading, 18).padding(.trailing, 8).padding(.top, 8)
-            Divider().padding(.horizontal, 18).padding(.bottom, 6)
+            Text("聊天设置")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.ddSecondaryLabel)
+                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
             if loading {
-                ProgressView().frame(maxWidth: .infinity).padding(24)
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("正在读取设置…")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.ddSecondaryLabel)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14).padding(.vertical, 14)
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -34,8 +36,10 @@ struct DYChatOptionsPopover: View {
                             Button { Task { await perform(option) } } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: symbol(for: option.title))
-                                        .font(.body).foregroundStyle(Color.ddSecondaryLabel).frame(width: 22)
-                                    Text(option.title).multilineTextAlignment(.leading)
+                                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Color.ddSecondaryLabel).frame(width: 18)
+                                    Text(option.title)
+                                        .font(.system(size: 14))
+                                        .multilineTextAlignment(.leading)
                                     Spacer(minLength: 16)
                                     if working == option.id {
                                         ProgressView()
@@ -46,25 +50,28 @@ struct DYChatOptionsPopover: View {
                                         Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Color.ddSecondaryLabel)
                                     }
                                 }
-                                .frame(minHeight: 48)
-                                .padding(.horizontal, 18).padding(.vertical, 2)
+                                .frame(minHeight: 42)
+                                .padding(.horizontal, 14).padding(.vertical, 1)
                                 .contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DYPressButtonStyle(scale: 0.98))
                             .disabled(working != nil || option.disabled)
                             .accessibilityValue(option.checked.map { $0 ? "已开启" : "已关闭" } ?? "")
                         }
                         if let error {
-                            Text(error).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding(16)
-                            Button("重试") { Task { await reload() } }.padding(.bottom, 16)
+                            Text(error).font(.footnote).foregroundStyle(Color.ddSecondaryLabel).padding(.horizontal, 14).padding(.top, 10)
+                            Button("重试") { Task { await reload() } }
+                                .font(.footnote.weight(.semibold))
+                                .frame(minHeight: 44)
+                                .padding(.horizontal, 14).padding(.bottom, 6)
                         }
                     }
                 }
-                .frame(maxHeight: 400)
+                .frame(maxHeight: 360)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(idealWidth: 300, maxWidth: 320)
+        .frame(width: 236)
         .padding(.bottom, 8)
         .tint(theme.accent.color(for: scheme))
         .accessibilityElement(children: .contain)

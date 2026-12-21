@@ -1018,7 +1018,7 @@ final class DDSeamlessController {
         didFinishVideoSeek(landedSeconds: 0, resumePlaying: true, rate: rate, muted: muted)
     }
 
-    /// 从后台回前台时对齐画面到音频主时钟（支持「后台听书」期间音频已往前走的情况）
+    /// 从后台回前台时对齐画面到音频主时钟（支持「后台听视频」期间音频已往前走的情况）
     func syncAfterForeground(rate: Float, muted: Bool) {
         targetRate = max(0.25, rate)
         isMuted = muted
@@ -1115,7 +1115,7 @@ final class DDSeamlessController {
 
     private func shouldPlayAudioNow() -> Bool {
         guard wantPlaying else { return false }
-        // 后台听书模式下视频 AVPlayer 会停，音频独立持续播
+        // 后台听视频模式下视频 AVPlayer 会停，音频独立持续播
         if DDPlayback.bgPlay && UIApplication.shared.applicationState == .background { return true }
         guard let vp = videoPlayer else { return false }
         return vp.timeControlStatus == .playing || (vp.currentItem?.isPlaybackLikelyToKeepUp == true)
@@ -1136,7 +1136,7 @@ final class DDSeamlessController {
         guard hub.activeOwner == ownerID else { return }
         guard hub.allowsAutomaticStart else { return }
 
-        // 后台听书模式：处理后台播完单曲循环或切下一首
+        // 后台听视频模式：处理后台播完单曲循环或切下一首
         if DDPlayback.bgPlay && UIApplication.shared.applicationState == .background {
             if !hub.playerNode.isPlaying && pendingBuffers > 0 {
                 try? hub.ensureRunning()

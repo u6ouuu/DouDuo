@@ -83,7 +83,7 @@ enum DYConceptNavSlots {
         Option(id: "douyin.concept.capsuleLeft", title: "右侧按钮列靠左", icon: "arrow.left.arrow.right"),
         Option(id: DYVideoFit.moreIdentifier, title: "铺满", icon: "rectangle.expand.vertical"),
         Option(id: "douyin.quick.muted", title: "静音", icon: "speaker.wave.2"),
-        Option(id: "douyin.quick.bgplay", title: "听书", icon: "headphones"),
+        Option(id: "douyin.quick.bgplay", title: "听视频", icon: "headphones"),
         Option(id: "douyin.quick.autonext", title: "连播", icon: "play.square.stack"),
         Option(id: "douyin.concept.speed", title: "倍速", icon: "speedometer"),
         Option(id: "douyin.dislike", title: "不感兴趣", icon: "hand.thumbsdown"),

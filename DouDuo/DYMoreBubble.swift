@@ -303,10 +303,8 @@ struct DYUpstreamMoreSheet: View {
                 }
                 sheetButton(item, height: compact ? 56 : 72) {
                     VStack(spacing: compact ? 5 : 8) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: compact ? 21 : 24, weight: .regular))
-                            .foregroundStyle(color(item))
-                            .frame(width: compact ? 24 : 28, height: compact ? 24 : 28)
+                        sheetIcon(item, point: compact ? 21 : 24,
+                                  box: compact ? 24 : 28, tint: color(item))
                         Text(item.title)
                             .font(.system(size: compact ? 11 : 12, weight: .medium))
                             .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.9))
@@ -327,10 +325,8 @@ struct DYUpstreamMoreSheet: View {
             ForEach(tileItems) { item in
                 sheetButton(item, height: compact ? 56 : 84) {
                     VStack(spacing: compact ? 3 : 7) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: compact ? 19 : 24, weight: .regular))
-                            .foregroundStyle(color(item))
-                            .frame(width: compact ? 22 : 28, height: compact ? 22 : 28)
+                        sheetIcon(item, point: compact ? 19 : 24,
+                                  box: compact ? 22 : 28, tint: color(item))
                         Text(item.title)
                             .font(.system(size: compact ? 11 : 12, weight: .medium))
                             .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.9))
@@ -393,10 +389,8 @@ struct DYUpstreamMoreSheet: View {
                 if idx > 0 { divider }
                 sheetButton(item, height: compact ? 42 : 52) {
                     HStack(spacing: 12) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: compact ? 16 : 18, weight: .regular))
-                            .foregroundStyle(.white.opacity(0.92))
-                            .frame(width: 24)
+                        sheetIcon(item, point: compact ? 16 : 18, box: 24,
+                                  tint: .white.opacity(0.92))
                         Text(item.title)
                             .font(.system(size: compact ? 14 : 15, weight: .medium))
                             .foregroundStyle(.white)
@@ -427,6 +421,17 @@ struct DYUpstreamMoreSheet: View {
 
     private func color(_ item: DYConceptMoreItem) -> Color {
         item.isOn == true ? accent : .white
+    }
+
+    @ViewBuilder private func sheetIcon(_ item: DYConceptMoreItem, point: CGFloat, box: CGFloat, tint: Color) -> some View {
+        if item.id.contains("danmaku") || DYDanmakuIconName.matches(item.icon) {
+            DYDanmakuGlyph(size: box, color: tint).frame(width: box, height: box)
+        } else {
+            Image(systemName: item.icon)
+                .font(.system(size: point, weight: .regular))
+                .foregroundStyle(tint)
+                .frame(width: box, height: box)
+        }
     }
 
     private func sheetButton<C: View>(_ item: DYConceptMoreItem, height: CGFloat, @ViewBuilder content: () -> C) -> some View {

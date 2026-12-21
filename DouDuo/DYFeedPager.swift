@@ -4,6 +4,10 @@ import SwiftUI
 final class DYFullscreenMenuState: ObservableObject {
     static let shared = DYFullscreenMenuState()
     @Published var blocksPaging = false
+    /// 直播间更多菜单 / 消息区滚动时锁住直播间的上下换台，避免滑动穿透导致菜单闪烁或整页复位。
+    @Published var blocksLivePaging = false
+    /// 直播消息区正在滑动 / 触摸时也锁住换台，让消息列表自己滚，不会把整间直播间滑走。
+    @Published var blocksLiveChatPaging = false
     private init() {}
 }
 
@@ -64,7 +68,7 @@ struct DYFeedPager<Page: View>: View {
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.always)
-            .scrollDisabled(fullscreenMenu.blocksPaging)
+            .scrollDisabled(fullscreenMenu.blocksPaging || fullscreenMenu.blocksLivePaging || fullscreenMenu.blocksLiveChatPaging)
             .ignoresSafeArea()
         }
         .background(Color.black.ignoresSafeArea())

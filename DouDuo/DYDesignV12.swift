@@ -1,4 +1,44 @@
 import SwiftUI
+import UIKit
+
+// MARK: - 全局触感与按压反馈（图标可以小，热区至少 44pt）
+
+enum DYHaptics {
+    static func light() {
+        let g = UIImpactFeedbackGenerator(style: .light)
+        g.prepare()
+        g.impactOccurred()
+    }
+    static func selection() {
+        let g = UISelectionFeedbackGenerator()
+        g.prepare()
+        g.selectionChanged()
+    }
+}
+
+/// 统一按钮按压反馈：轻微缩放 + 降低透明度 + 一次轻触感，避免点了没反应的感觉。
+struct DYPressButtonStyle: ButtonStyle {
+    var scale: CGFloat = 0.94
+    func makeBody(configuration: Configuration) -> some View {
+        DYPressButtonBody(configuration: configuration, scale: scale)
+    }
+}
+
+private struct DYPressButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.76 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed { DYHaptics.light() }
+            }
+    }
+}
 
 // MARK: - v12 设计系统：干净、克制、Apple SwiftUI 自适应布局
 
@@ -118,7 +158,7 @@ struct DYToolbarCircleButton: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DYPressButtonStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
@@ -150,7 +190,7 @@ struct DYToolbarPillButton: View {
             .frame(height: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DYPressButtonStyle())
         .accessibilityLabel(title)
         .accessibilityIdentifier(identifier)
     }

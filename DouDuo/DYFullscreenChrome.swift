@@ -109,8 +109,8 @@ struct DYFullscreenChromeOverlay: View {
         HStack(spacing: 6) {
             Button(action: onExit) {
                 HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 13, weight: .bold))
+                    Image(systemName: "arrow.down.right.and.arrow.up.left")
+                        .font(.system(size: 12, weight: .bold))
                     Text("退出")
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
@@ -148,7 +148,9 @@ struct DYFullscreenChromeOverlay: View {
                 onInteract()
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { ratePickerOpen.toggle() }
             }
-            topChip(icon: danmakuOn ? "text.bubble.fill" : "text.bubble", text: nil,
+            topChip(icon: "", text: nil,
+                    glyph: AnyView(DYDanmakuGlyph(size: 15,
+                                                  color: danmakuOn ? Color.black.opacity(0.86) : Color.white.opacity(0.95))),
                     active: danmakuOn, id: "douyin.fullscreen.danmaku", name: "弹幕",
                     action: onToggleDanmaku)
             topChip(icon: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", text: nil,
@@ -159,12 +161,16 @@ struct DYFullscreenChromeOverlay: View {
         }
     }
 
-    private func topChip(icon: String, text: String?, active: Bool, id: String, name: String,
+    private func topChip(icon: String, text: String?, glyph: AnyView? = nil, active: Bool, id: String, name: String,
                          action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
+                if let glyph {
+                    glyph
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: 14, weight: .semibold))
+                }
                 if let text {
                     Text(text)
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
@@ -385,27 +391,30 @@ struct DYFullscreenMoreLayer: View {
     var body: some View {
         GeometryReader { geo in
             let safe = dyResolvedFullscreenInsets(insets)
-            let panelWidth = min(380, max(300, geo.size.width * 0.44))
-            let topPad = safe.top + 20
-            let bottomPad = safe.bottom + 24
-            ZStack(alignment: .topTrailing) {
+            let panelWidth = min(620, max(320, geo.size.width - safe.leading - safe.trailing - 48))
+            let bottomPad = safe.bottom + 14
+            let maxPanelHeight = max(170, geo.size.height - safe.top - bottomPad - 54)
+            ZStack(alignment: .bottom) {
                 Color.black.opacity(0.46)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onClose)
                     .accessibilityHidden(true)
 
+                // 全屏「更多」改成跟倍速条一致的底部弹出面板：视频画面留在上方，
+                // 内容区在底部横向展开，横屏也能一屏点全、不遮挡顶部控件。
                 DYUpstreamMoreSheet(items: items, onRate: onRate, onClose: onClose,
                                     showsSpeed: showsSpeed, compact: compact)
-                    .frame(width: panelWidth)
-                    .frame(maxHeight: max(200, geo.size.height - topPad - bottomPad))
-                    .clipShape(RoundedRectangle(cornerRadius: compact ? 20 : 24, style: .continuous))
+                    .frame(maxWidth: panelWidth)
+                    .frame(maxHeight: maxPanelHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: compact ? 20 : 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
                     }
-                    .padding(.top, topPad)
-                    .padding(.trailing, safe.trailing + 24)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, bottomPad)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             .ignoresSafeArea()
         }

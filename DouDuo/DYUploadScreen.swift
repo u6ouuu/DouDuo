@@ -40,6 +40,7 @@ struct DYUploadScreen: View {
                 }
             }
         }
+        .dyEdgeBack { dismiss() }
         .onAppear { DYLiveModel.log("DDUPLOAD open") }
         .onDisappear { DYLiveModel.log("DDUPLOAD close lastPath=\(page.web.url?.path ?? "-")") }
     }

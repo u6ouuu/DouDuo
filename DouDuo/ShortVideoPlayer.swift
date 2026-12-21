@@ -74,7 +74,7 @@ final class DDPlayback {
         startRegisteredPlayers()
     }
 
-    /// 「更多」菜单里的「后台播放」：短视频开了就不因切后台/锁屏停声（听书用）。
+    /// 「更多」菜单里的「后台播放」：短视频开了就不因切后台/锁屏停声（听视频用）。
     /// 不跳过直播自己的后台策略。
     static var bgPlay: Bool { UserDefaults.standard.bool(forKey: "douyin_bg_play_v1") }
 
@@ -547,6 +547,8 @@ struct PlayerPage: View {
     var continuationURL: URL? = nil
     @State private var continued = false
     @State private var firstFrame = false
+    /// 真正开始播放过之后才显示暂停图标，避免起播/切页的 isPlaying=false 瞬间闪一下。
+    @State private var playbackHasStarted = false
     @State private var offlineBadgeVisible = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     /// 视频画面宽高比（海报占位用同一套铺满规则，避免「先小后跳」）
@@ -843,7 +845,7 @@ struct PlayerPage: View {
                 seekHUD
             }
             // 统一暂停图标：固定播放舞台中心，深色半透明圆底 + 白三角，暂停常驻、恢复淡出。
-            DYPlaybackCenterBadge(visible: isActive && !isPlaying && (player != nil || vlc != nil) && !seeking,
+            DYPlaybackCenterBadge(visible: playbackHasStarted && isActive && !isPlaying && (player != nil || vlc != nil) && !seeking,
                                   scale: ui, reduceMotion: commentReduceMotion)
         }
         .overlay(alignment: .topLeading) {
@@ -1027,12 +1029,17 @@ struct PlayerPage: View {
         // onReceive 每次都用当前这一版视图跑，且不会让 PlayerPage 整页重算。
         .onReceive(clock.$current) { _ in pushRailProgress(); syncTouchpad() }
         .onChange(of: touchpadEngaged) { _, _ in syncTouchpad() }
-        .onChange(of: isPlaying) { _, _ in syncTouchpad(); syncScreenAwake() }
+        .onChange(of: isPlaying) { _, playing in
+            if playing && isActive { playbackHasStarted = true }
+            syncTouchpad(); syncScreenAwake()
+        }
         .onChange(of: userPaused) { _, paused in
             DYPlaybackVisibility.shared.report(playbackID, active: isActive, userPaused: paused)
             syncScreenAwake()
         }
         .onChange(of: isActive, initial: true) { _, active in
+            if active { playbackHasStarted = isPlaying }
+            else { playbackHasStarted = false }
             DYPlaybackVisibility.shared.report(playbackID, active: active, userPaused: userPaused)
             syncScreenAwake()
         }
@@ -1357,8 +1364,7 @@ struct PlayerPage: View {
         PlayerGestureView(
             onSingleTap: {
                 if fullscreenLandscape, let onLandscapeSingleTap {
-                    // 全屏单击同时：播放 / 暂停 + 控制层显隐，单击不用再等双击判定。
-                    togglePlay()
+                    // 全屏单击只负责显示 / 隐藏控制层，不再同时暂停播放。
                     onLandscapeSingleTap()
                 } else {
                     togglePlay()
