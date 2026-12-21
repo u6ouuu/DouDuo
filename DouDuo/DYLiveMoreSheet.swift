@@ -20,7 +20,7 @@ struct DYLiveMoreSheet: View {
     let onGift: () -> Void
 
     private let card = Color.white.opacity(0.075)
-    private let accent: Color { theme.accent.color(for: scheme) }
+    private var accent: Color { theme.accent.color(for: scheme) }
 
     var body: some View {
         VStack(spacing: 0) {
