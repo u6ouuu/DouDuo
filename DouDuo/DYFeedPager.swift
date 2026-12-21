@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// 全屏菜单打开时锁住外层竖向翻页：菜单内滚动 / 遮罩上拖拽只归菜单处理，不再把视频翻到下一条。
+final class DYFullscreenMenuState: ObservableObject {
+    static let shared = DYFullscreenMenuState()
+    @Published var blocksPaging = false
+    private init() {}
+}
+
 struct DYFeedPager<Page: View>: View {
     let items: [DYAweme]
     @Binding var currentID: String?
@@ -15,6 +22,7 @@ struct DYFeedPager<Page: View>: View {
     @State private var userScrolling = false
     @State private var scrollEndTask: Task<Void, Never>?
     @State private var hideTask: Task<Void, Never>?
+    @ObservedObject private var fullscreenMenu = DYFullscreenMenuState.shared
     static var shiftDelay: TimeInterval { 0.3 }
 
     var body: some View {
@@ -56,6 +64,7 @@ struct DYFeedPager<Page: View>: View {
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.always)
+            .scrollDisabled(fullscreenMenu.blocksPaging)
             .ignoresSafeArea()
         }
         .background(Color.black.ignoresSafeArea())

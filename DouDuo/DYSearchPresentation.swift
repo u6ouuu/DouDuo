@@ -152,13 +152,9 @@ struct DYSearchBackToolbar: ViewModifier {
     }
 
     private var back: some View {
-        Button("返回", systemImage: "chevron.backward", action: onBack)
-            .labelStyle(.iconOnly)
-            .foregroundStyle(.primary)
-            .tint(.primary)
-            .buttonStyle(.plain)
+        DYToolbarCircleButton(systemImage: "chevron.backward", label: "返回",
+                              identifier: "douyin.search.back", action: onBack)
             .frame(minWidth: 44, minHeight: 44)
-            .accessibilityIdentifier("douyin.search.back")
     }
 }
 
@@ -471,12 +467,28 @@ struct DYSearchChips: View {
     let words: [String]
     @Binding var selected: String?
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip("全部", on: selected == nil) { selected = nil }
-                ForEach(words, id: \.self) { w in chip(w, on: selected == w) { selected = w } }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    chip("全部", on: selected == nil) { selected = nil }
+                        .id("dy-search-chip-all")
+                    ForEach(words, id: \.self) { w in
+                        chip(w, on: selected == w) { selected = w }
+                            .id("dy-search-chip-\(w)")
+                    }
+                }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .contentMargins(.horizontal, 0, for: .scrollContent)
+            .onAppear { resetChipScroll(proxy) }
+            .onChange(of: words) { _, _ in resetChipScroll(proxy) }
+        }
+    }
+
+    /// 首次出现和换关键词后，筛选胶囊始终从「全部」完整显示开始，不回弹到被左裁的位置。
+    private func resetChipScroll(_ proxy: ScrollViewProxy) {
+        DispatchQueue.main.async {
+            proxy.scrollTo("dy-search-chip-all", anchor: .leading)
         }
     }
     private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -585,7 +597,7 @@ struct DYSearchLiveList: View {
                         .onDisappear { if room.id == pager.items.last?.id { lastVisible = false } }
                 }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 16)
             DYSearchFooter(loading: pager.loading, error: pager.error, empty: pager.items.isEmpty)
         }
         .modifier(DYLoadOnScrollBottom(lastVisible: lastVisible) { Task { await pager.loadMore() } })

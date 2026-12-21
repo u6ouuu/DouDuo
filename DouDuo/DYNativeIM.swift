@@ -5,6 +5,17 @@ import Foundation
 import UIKit
 import WebKit
 
+/// 三项私信隐私开关（默认关，保持官方原有行为）。本机已读角标照常清零，只拦截对服务器 / 对方的上报。
+enum DYMessagingPrivacy {
+    static let hideReadReceiptKey = "dy_privacy_single_read_receipt_v1"
+    static let hideTypingKey = "dy_privacy_hide_typing_v1"
+    static let hideOnlineKey = "dy_privacy_hide_online_v1"
+
+    static var hideReadReceipt: Bool { UserDefaults.standard.bool(forKey: hideReadReceiptKey) }
+    static var hideTyping: Bool { UserDefaults.standard.bool(forKey: hideTypingKey) }
+    static var hideOnline: Bool { UserDefaults.standard.bool(forKey: hideOnlineKey) }
+}
+
 // MARK: - 无 schema 的 protobuf 编解码
 
 enum DYPB {
@@ -1037,6 +1048,11 @@ final class DYNativeIM {
     /// 1 id / 2 short_id / 3 type / 4 read_message_index / 5 conv_unread_count / 7 read_message_index_v2 /
     /// 8 read_badge_count / 9 ticket / 10 server_message_id
     func markRead(_ id: String, last seen: DYIMMessage?) async throws {
+        if DYMessagingPrivacy.hideReadReceipt {
+            conversations[id]?.readBadge = 0
+            DYLiveModel.log("DDNATIVEIM mark-read skipped privacy=1")
+            return
+        }
         let c = try await freshConversation(id)
         let last = [seen, c.last].compactMap { $0 }.filter { $0.serverID > 0 }.max { $0.index < $1.index }
         guard let last, last.index > 0 else { throw DYIMError.badResponse("没有可上报的消息") }

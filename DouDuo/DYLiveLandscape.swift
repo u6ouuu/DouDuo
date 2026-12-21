@@ -78,15 +78,18 @@ final class DYVideoLandscape: ObservableObject {
 
     private(set) nonisolated(unsafe) static var lock: UIInterfaceOrientationMask?
     @Published private(set) var active = false
+    /// 由设备旋转自动进入的全屏：转回竖屏时自动退出；手动点全屏不跟随设备旋转。
+    private(set) var enteredByRotation = false
     private(set) var lastChangeAt = Date.distantPast
     private var exitTask: DispatchWorkItem?
 
     private init() {}
 
-    func enter() {
+    func enter(byRotation: Bool = false) {
         guard !active else { return }
         // 全局横屏已经锁着时，整个 App 本来就是横的：直接进入全屏观看状态，不再重复转屏
         active = true
+        enteredByRotation = byRotation
         lastChangeAt = Date()
         exitTask?.cancel()
         if DYOrientationLock.current == .landscape || DYLiveOrientation.lock == .landscape { return }
@@ -97,6 +100,7 @@ final class DYVideoLandscape: ObservableObject {
     func exit() {
         guard active || Self.lock != nil else { return }
         active = false
+        enteredByRotation = false
         lastChangeAt = Date()
         exitTask?.cancel()
         guard DYLiveOrientation.lock == nil else { Self.lock = nil; return }
@@ -105,11 +109,19 @@ final class DYVideoLandscape: ObservableObject {
         apply(.portrait)
     }
 
+    /// 设备转回竖屏：只有「因旋转自动进入」的全屏才自动退出；手动点的全屏保持。
+    func exitIfEnteredByRotation() {
+        guard active, enteredByRotation else { return }
+        DYLiveModel.log("DDVIDEO_ROTATE auto-exit-portrait")
+        exit()
+    }
+
     /// 离开推荐页 / 强制清理时调用（不弹提示）
     func reset() {
         exitTask?.cancel()
         guard active || Self.lock != nil else { return }
         active = false
+        enteredByRotation = false
         Self.lock = nil
         if DYLiveOrientation.lock == nil, DYOrientationLock.current != .landscape {
             apply(.portrait)

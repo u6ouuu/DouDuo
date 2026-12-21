@@ -211,6 +211,10 @@ struct DYUpstreamMoreSheet: View {
     let items: [DYConceptMoreItem]
     let onRate: (Double) -> Void
     let onClose: () -> Void
+    /// 全屏顶部已有倍速按钮，全屏内嵌菜单不再重复倍速行。
+    var showsSpeed = true
+    /// 全屏横屏面板空间有限：四列小格 + 更紧凑行高，目标一屏不滚动。
+    var compact = false
     @AppStorage("douyin_playback_rate_v1") private var rate = 1.0
 
     private let accent = Color(red: 1.0, green: 0.20, blue: 0.33)
@@ -243,7 +247,7 @@ struct DYUpstreamMoreSheet: View {
             // 固定关闭栏：横屏 / 全屏小面板里也始终可见，不再依赖下滑或点外面才能退出。
             HStack(spacing: 8) {
                 Text("更多")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: compact ? 14 : 15, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.92))
                 Spacer(minLength: 0)
                 Button(action: onClose) {
@@ -259,24 +263,29 @@ struct DYUpstreamMoreSheet: View {
                 .accessibilityLabel("关闭菜单")
                 .accessibilityIdentifier("douyin.more.close")
             }
-            .padding(.leading, 20)
+            .padding(.leading, compact ? 16 : 20)
             .padding(.trailing, 6)
-            .frame(height: 44)
+            .frame(height: compact ? 36 : 44)
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 12) {
+                VStack(spacing: compact ? 6 : 12) {
                     if !topItems.isEmpty { topCard }
                     if !tileItems.isEmpty { tileGrid }
-                    if speedItem != nil || !listItems.isEmpty { listCard }
+                    if (showsSpeed && speedItem != nil) || !listItems.isEmpty { listCard }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 18)
+                .padding(.horizontal, compact ? 12 : 16)
+                .padding(.top, compact ? 2 : 4)
+                .padding(.bottom, compact ? 8 : 18)
             }
         }
         .background(alignment: .top) {
             ZStack {
-                DYSheetBlurBackground().ignoresSafeArea()
+                if compact {
+                    // 全屏内嵌小面板用高不透明度纯色底，避免大面积实时模糊拖累横屏帧率。
+                    Color(red: 0.075, green: 0.075, blue: 0.085).opacity(0.97).ignoresSafeArea()
+                } else {
+                    DYSheetBlurBackground().ignoresSafeArea()
+                }
                 LinearGradient(colors: [Color.white.opacity(0.035), .clear], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()
             }
@@ -292,14 +301,14 @@ struct DYUpstreamMoreSheet: View {
                 if idx > 0 {
                     Rectangle().fill(Color.white.opacity(0.08)).frame(width: 0.5, height: 32)
                 }
-                sheetButton(item, height: 72) {
-                    VStack(spacing: 8) {
+                sheetButton(item, height: compact ? 56 : 72) {
+                    VStack(spacing: compact ? 5 : 8) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 24, weight: .regular))
+                            .font(.system(size: compact ? 21 : 24, weight: .regular))
                             .foregroundStyle(color(item))
-                            .frame(width: 28, height: 28)
+                            .frame(width: compact ? 24 : 28, height: compact ? 24 : 28)
                         Text(item.title)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: compact ? 11 : 12, weight: .medium))
                             .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.9))
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }
@@ -308,29 +317,29 @@ struct DYUpstreamMoreSheet: View {
                 .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
             }
         }
-        .frame(height: 74)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(cardFill))
+        .frame(height: compact ? 56 : 74)
+        .background(RoundedRectangle(cornerRadius: compact ? 18 : 24, style: .continuous).fill(cardFill))
     }
 
     private var tileGrid: some View {
-        let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-        return LazyVGrid(columns: cols, spacing: 8) {
+        let cols = Array(repeating: GridItem(.flexible(), spacing: compact ? 6 : 8), count: compact ? 4 : 3)
+        return LazyVGrid(columns: cols, spacing: compact ? 5 : 8) {
             ForEach(tileItems) { item in
-                sheetButton(item, height: 84) {
-                    VStack(spacing: 7) {
+                sheetButton(item, height: compact ? 56 : 84) {
+                    VStack(spacing: compact ? 3 : 7) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 24, weight: .regular))
+                            .font(.system(size: compact ? 19 : 24, weight: .regular))
                             .foregroundStyle(color(item))
-                            .frame(width: 28, height: 28)
+                            .frame(width: compact ? 22 : 28, height: compact ? 22 : 28)
                         Text(item.title)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: compact ? 11 : 12, weight: .medium))
                             .foregroundStyle(color(item).opacity(item.isOn == true ? 1 : 0.9))
-                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .lineLimit(1).minimumScaleFactor(0.68)
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .background {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: compact ? 15 : 18, style: .continuous)
                         .fill(item.isOn == true ? accent.opacity(0.18) : cardFill)
                 }
                 .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
@@ -340,19 +349,21 @@ struct DYUpstreamMoreSheet: View {
 
     private var listCard: some View {
         VStack(spacing: 0) {
-            if speedItem != nil {
-                HStack(spacing: 6) {
+            if showsSpeed, speedItem != nil {
+                // 与下方「不感兴趣 / 设置」行共用 16pt 页边距、24pt 图标槽、12pt 图标文字间距，
+                // 左侧图标 / 文字基线完全对齐，最右档位也与右箭头同一右边线。
+                HStack(spacing: 12) {
                     Image(systemName: "speedometer")
-                        .font(.system(size: 16, weight: .regular))
+                        .font(.system(size: 18, weight: .regular))
                         .foregroundStyle(.white.opacity(0.92))
-                        .frame(width: 18)
+                        .frame(width: 24)
                     Text("倍速")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 2)
-                    HStack(spacing: 1.5) {
+                    HStack(spacing: 1) {
                         ForEach(speeds, id: \.self) { v in
                             let on = abs(v - rate) < 0.01
                             Button { onRate(v) } label: {
@@ -361,7 +372,7 @@ struct DYUpstreamMoreSheet: View {
                                     .foregroundStyle(on ? accent : Color.white.opacity(0.62))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, 3.5)
+                                    .padding(.horizontal, 2.5)
                                     .frame(minWidth: 24, minHeight: 30)
                                     .background(Capsule().fill(on ? accent.opacity(0.18) : Color.clear))
                                     .contentShape(Rectangle())
@@ -372,7 +383,7 @@ struct DYUpstreamMoreSheet: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(1)
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 16)
                 .frame(minHeight: 52)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("douyin.quick.speed")
@@ -380,14 +391,14 @@ struct DYUpstreamMoreSheet: View {
             }
             ForEach(Array(listItems.enumerated()), id: \.element.id) { idx, item in
                 if idx > 0 { divider }
-                sheetButton(item, height: 52) {
+                sheetButton(item, height: compact ? 42 : 52) {
                     HStack(spacing: 12) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 18, weight: .regular))
+                            .font(.system(size: compact ? 16 : 18, weight: .regular))
                             .foregroundStyle(.white.opacity(0.92))
                             .frame(width: 24)
                         Text(item.title)
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.system(size: compact ? 14 : 15, weight: .medium))
                             .foregroundStyle(.white)
                         Spacer()
                         if item.id == "douyin.settings" {
@@ -401,7 +412,7 @@ struct DYUpstreamMoreSheet: View {
                 }
             }
         }
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(cardFill))
+        .background(RoundedRectangle(cornerRadius: compact ? 18 : 24, style: .continuous).fill(cardFill))
     }
 
     /// 1 / 2 / 3 这类整数倍速统一显示成 1.0 / 2.0 / 3.0，0.75、1.25 等保留原精度。

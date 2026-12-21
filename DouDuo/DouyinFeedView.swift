@@ -1924,7 +1924,7 @@ final class DYFeedModel: ObservableObject {
     @AppStorage("douyin_wide_landscape_v1") var landscapeWhenWide = false
     @AppStorage("douyin_portrait_mix_v1") var portraitMix = false
     /// 视频比屏幕窄（左右黑边）时自动放大铺满宽度；菜单里可关
-    @AppStorage(DYVideoFit.preferenceKey) var autoFit = true
+    @AppStorage(DYVideoFit.preferenceKey) var autoFit = DYVideoFit.defaultFillWidth
     /// 当前播放区是不是横的（宽 > 高），由页面布局同步
     var screenWide = false
     /// 候选池：拉到了但横屏限定下暂时不放的（保持推荐原顺序），以及启动时本地已缓存没看过的
@@ -3959,7 +3959,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
     @AppStorage("douyin_bg_play_v1") private var bgPlay = false
     @AppStorage("douyin_autoplay_v1") private var autoNext = false
     @AppStorage(DYOrientationLock.key) private var orientationLock = DYOrientationLock.auto.rawValue
-    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = true
+    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = DYVideoFit.defaultFillWidth
     @StateObject private var videoLandscape = DYVideoLandscape.shared
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var scheme
@@ -5043,6 +5043,7 @@ struct DYUpstreamVideoPage: View {
     @Environment(\.dyCommentsOpen) private var commentsOpen
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: DYAweme
     let isCurrent: Bool
     let insets: EdgeInsets
@@ -5087,6 +5088,10 @@ struct DYUpstreamVideoPage: View {
     @State private var fullscreenChromeHideTask: Task<Void, Never>?
     @StateObject private var fullscreenScrub = DYFullscreenScrubState()
     @State private var fullscreenScrubClearTask: Task<Void, Never>?
+    /// 全屏定时关闭（15 / 30 / 60 分钟循环档）与单条循环播放。
+    @State private var sleepTimerMinutes: Int?
+    @State private var sleepTimerTask: Task<Void, Never>?
+    @AppStorage("douyin_loop_single_v1") private var loopSingle = false
     /// 长按菜单在竖屏用底部 sheet，在全屏横屏用内嵌右上角面板；高度随屏幕自适应，避免横屏 478pt 溢出。
     private var moreSheetHeight: CGFloat {
         min(520, max(300, (pageSize.height > 1 ? pageSize.height : 852) * 0.72))
@@ -5095,7 +5100,7 @@ struct DYUpstreamVideoPage: View {
         guard fullscreenTapHide else { return nil }
         return { toggleFullscreenChrome() }
     }
-    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = true
+    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = DYVideoFit.defaultFillWidth
     @AppStorage("douyin_danmaku_v1") private var danmakuOn = true
     @AppStorage("douyin_playback_rate_v1") private var playbackRate = 1.0
     @AppStorage(DYOrientationLock.key) private var orientationLock = DYOrientationLock.auto.rawValue
@@ -5151,7 +5156,7 @@ struct DYUpstreamVideoPage: View {
                                         resumePosition: resume, compactChrome: true,
                                         preparedPlayer: usesOfflineFile ? nil : { preloader.take(item.id) },
                                         returnPlayer: usesOfflineFile ? nil : { preloader.giveBack(item.id, $0) },
-                                        onEnded: autoNext ? onEnded : nil,
+                                        onEnded: loopSingle ? nil : (autoNext ? onEnded : nil),
                                         onDoubleTap: { handleDoubleTap() },
                                         onSavePosition: onSavePosition, onClose: {}, fillWidth: autoFit,
                                         onFillWidthChange: { autoFit = $0 },
@@ -5166,7 +5171,8 @@ struct DYUpstreamVideoPage: View {
                                         onContextMenu: { if !chromeHidden { showMoreSheet = true } },
                                         boost: boost,
                                         fullscreenLandscape: videoLandscape.active,
-                                        onLandscapeSingleTap: landscapeSingleTapHandler)
+                                        onLandscapeSingleTap: landscapeSingleTapHandler,
+                                        allowRotationFullscreen: item.images.isEmpty)
                         .environment(\.duoCleanScreen, immersed)
                 }
             } else if usesOfflineFile {
@@ -5277,10 +5283,11 @@ struct DYUpstreamVideoPage: View {
                             revealFullscreenChrome()
                         },
                         onComments: { onComments() },
-                        onCycleRate: {
-                            cycleRate()
+                        onRate: { v in
+                            applyRate(v)
                             revealFullscreenChrome()
                         },
+                        onInteract: { revealFullscreenChrome() },
                         onToggleMute: {
                             muted.toggle()
                             revealFullscreenChrome()
@@ -5295,7 +5302,7 @@ struct DYUpstreamVideoPage: View {
                             fullscreenScrubClearTask?.cancel()
                             fullscreenScrubClearTask = nil
                             if !fullscreenChromeVisible {
-                                withAnimation(.easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
                             }
                         },
                         onScrubEnded: { time in
@@ -5311,30 +5318,11 @@ struct DYUpstreamVideoPage: View {
                             revealFullscreenChrome()
                         })
                     if showMoreSheet {
-                        DYFullscreenMoreLayer(items: moreItems, insets: insets,
+                        DYFullscreenMoreLayer(items: fullscreenMoreItems, insets: insets,
                                               onRate: { applyRate($0) },
                                               onClose: { showMoreSheet = false })
                     }
                 }
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if item.images.isEmpty, !videoLandscape.active, !commentsOpen, !chromeHidden {
-                Button { videoLandscape.enter() } label: {
-                    Image(systemName: "rectangle.landscape.rotate")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(fg)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Color.black.opacity(0.32)))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("全屏观看")
-                .accessibilityIdentifier("douyin.video.landscape.enter")
-                .padding(.trailing, max(insets.trailing, 12) + 2)
-                .padding(.top, max(insets.top, 12) + (chromeMode.usesRail ? 6 : 50))
             }
         }
         .overlay(alignment: .topLeading) {
@@ -5376,6 +5364,8 @@ struct DYUpstreamVideoPage: View {
                 fullscreenScrubClearTask?.cancel(); fullscreenScrubClearTask = nil
                 fullscreenScrub.time = nil
                 fullscreenChromeVisible = true
+                showMoreSheet = false
+                DYFullscreenMenuState.shared.blocksPaging = false
                 if videoLandscape.active { videoLandscape.reset() }
             }
             if c, onBack == nil { DYBoostRouter.shared.adopt(boost) }
@@ -5385,10 +5375,12 @@ struct DYUpstreamVideoPage: View {
             fullscreenScrubClearTask?.cancel(); fullscreenScrubClearTask = nil
             fullscreenScrub.time = nil
             withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
+            DYFullscreenMenuState.shared.blocksPaging = active && showMoreSheet
             if active {
                 scheduleFullscreenChromeAutoHide()
             } else {
                 showMoreSheet = false
+                DYFullscreenMenuState.shared.blocksPaging = false
             }
         }
         .onChange(of: fullscreenAutoHide) { _, _ in
@@ -5403,11 +5395,12 @@ struct DYUpstreamVideoPage: View {
             }
         }
         .onChange(of: showMoreSheet) { _, shown in
+            DYFullscreenMenuState.shared.blocksPaging = shown && videoLandscape.active
             guard videoLandscape.active else { return }
             if shown {
                 fullscreenChromeHideTask?.cancel(); fullscreenChromeHideTask = nil
                 if !fullscreenChromeVisible {
-                    withAnimation(.easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { fullscreenChromeVisible = true }
                 }
             } else {
                 revealFullscreenChrome()
@@ -5418,6 +5411,9 @@ struct DYUpstreamVideoPage: View {
             fullscreenChromeHideTask = nil
             fullscreenScrubClearTask?.cancel()
             fullscreenScrubClearTask = nil
+            sleepTimerTask?.cancel()
+            sleepTimerTask = nil
+            if isCurrent { DYFullscreenMenuState.shared.blocksPaging = false }
         }
         .onAppear {
             if isCurrent, onBack == nil { DYBoostRouter.shared.adopt(boost) }
@@ -5680,7 +5676,7 @@ struct DYUpstreamVideoPage: View {
     private func actions(_ fg: Color) -> some View {
         VStack(spacing: theme.media.actionGroupSpacing) {
             // v9：返回键统一移到左上角（不再放在点赞上面）
-            DYCircleRailColumn(slots: railSlots(fg), blocksTap: { boost.blocksTap }, boost: boost, style: .plain)
+            DYCircleRailColumn(slots: railSlots(fg), blocksTap: { boost.blocksTap }, boost: boost, style: .glass)
                 .opacity(chromeHidden ? 0 : 1)
                 .allowsHitTesting(!chromeHidden)
                 .accessibilityHidden(chromeHidden)
@@ -5784,6 +5780,11 @@ struct DYUpstreamVideoPage: View {
 
     private func railSlots(_ fg: Color) -> [DYRailSlot] {
         var out: [DYRailSlot] = []
+        // v14：全屏入口放回右侧圆钮列顶部，不再压在顶部头像区域被遮挡；与点赞同一套圆形底衬。
+        if item.images.isEmpty, !videoLandscape.active, !commentsOpen {
+            out.append(DYRailSlot(id: "douyin.video.landscape.enter", icon: "rectangle.landscape.rotate",
+                                  tint: fg, label: "全屏观看", iconScale: 0.78) { videoLandscape.enter() })
+        }
         out.append(DYRailSlot(id: "douyin.like", icon: liked ? "heart.fill" : "heart", text: DYFormat.count(item.stats.digg + (liked ? 1 : 0)),
                               tint: liked ? theme.status.danger.color(for: scheme) : fg, action: onLike))
         // 评论键：默认保留（官方原样）；开了「设置 → 播放 → 双击打开评论」才收起（改双击画面打开）
@@ -5874,6 +5875,62 @@ struct DYUpstreamVideoPage: View {
         return out
     }
 
+    /// 全屏内嵌菜单：过滤搜索、不感兴趣、沉浸、静音、发弹幕、倍速；保留复制文案、下载、铺满、听书、稍后再看、连播、设置 + 定时关闭 / 循环播放。
+    private var fullscreenMoreItems: [DYConceptMoreItem] {
+        let hidden: Set<String> = ["douyin.more.search", "douyin.dislike", "douyin.immersive",
+                                   "douyin.quick.muted", "douyin.danmaku.open", "douyin.quick.speed"]
+        var out = moreItems.filter { !hidden.contains($0.id) }
+        guard item.images.isEmpty else { return out }
+        out.append(DYConceptMoreItem(id: "douyin.fullscreen.loop", title: "循环播放", icon: "repeat",
+                                     isOn: loopSingle, closes: false) { loopSingle.toggle() })
+        out.append(DYConceptMoreItem(id: "douyin.fullscreen.sleep", title: sleepTimerShortTitle, icon: "moon.zzz",
+                                     isOn: sleepTimerMinutes != nil, closes: false) { cycleSleepTimer() })
+        out.append(DYConceptMoreItem(id: "douyin.fullscreen.pip", title: "画中画", icon: "pip.enter") {
+            NotificationCenter.default.post(name: .dyRequestPiP, object: item.id)
+        })
+        return out
+    }
+
+    private var sleepTimerTitle: String {
+        guard let m = sleepTimerMinutes else { return "定时关闭" }
+        return "定时关闭 \(m) 分钟"
+    }
+
+    private var sleepTimerShortTitle: String {
+        guard let m = sleepTimerMinutes else { return "定时关闭" }
+        return "定时 \(m) 分"
+    }
+
+    private func cycleSleepTimer() {
+        let next: Int?
+        if let cur = sleepTimerMinutes {
+            switch cur {
+            case 15: next = 30
+            case 30: next = 60
+            default: next = nil
+            }
+        } else {
+            next = 15
+        }
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+        sleepTimerMinutes = next
+        guard let minutes = next else {
+            onToast?("已取消定时关闭")
+            return
+        }
+        onToast?("将在 \(minutes) 分钟后暂停播放")
+        let videoID = item.id
+        sleepTimerTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(minutes) * 60 * 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            sleepTimerMinutes = nil
+            sleepTimerTask = nil
+            NotificationCenter.default.post(name: .dyRequestPause, object: videoID)
+            onToast?("定时关闭：已暂停播放")
+        }
+    }
+
     /// 倍速：点一下换一档（1 → 1.25 → 1.5 → 2 → 0.75 → 1），弹提示
     private func cycleRate() {
         let steps = [1.0, 1.25, 1.5, 2.0, 0.75]
@@ -5892,14 +5949,14 @@ struct DYUpstreamVideoPage: View {
         guard videoLandscape.active else { return }
         fullscreenChromeHideTask?.cancel()
         fullscreenChromeHideTask = nil
-        withAnimation(.snappy(duration: 0.2)) { fullscreenChromeVisible.toggle() }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { fullscreenChromeVisible.toggle() }
         if fullscreenChromeVisible { scheduleFullscreenChromeAutoHide() }
     }
 
     private func revealFullscreenChrome() {
         guard videoLandscape.active else { return }
         if !fullscreenChromeVisible {
-            withAnimation(.easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { fullscreenChromeVisible = true }
         }
         scheduleFullscreenChromeAutoHide()
     }
@@ -5911,7 +5968,7 @@ struct DYUpstreamVideoPage: View {
         fullscreenChromeHideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_200_000_000)
             guard !Task.isCancelled, videoLandscape.active, fullscreenChromeVisible, !showMoreSheet else { return }
-            withAnimation(.easeOut(duration: 0.22)) { fullscreenChromeVisible = false }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) { fullscreenChromeVisible = false }
         }
     }
 
@@ -6026,7 +6083,7 @@ struct DYClassicVideoPage: View {
     @State private var showOptions = false
     @FocusState private var danmakuFocused: Bool
     @StateObject private var dm = DYDanmakuModel()
-    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = true
+    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = DYVideoFit.defaultFillWidth
     @AppStorage("douyin_danmaku_v1") private var danmakuOn = true
     /// 右侧控制区按住任何位置都加速（对齐抖音）：它们盖在手势层之上或在系统栏里，由这个对象转给播放器。
     @StateObject private var boost = DYBoostControl()

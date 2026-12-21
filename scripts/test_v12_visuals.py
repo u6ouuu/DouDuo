@@ -114,19 +114,15 @@ class V12Visuals(unittest.TestCase):
         self.assertIn("ScrollView(.horizontal, showsIndicators: false)", EXTRAS)
         self.assertNotIn(".fixedSize(horizontal: false, vertical: true)", EXTRAS[EXTRAS.index("private var content: some View"):EXTRAS.index("private var header: some View")])
 
-    def test_fullscreen_button_is_compact_top_right_overlay(self):
+    def test_fullscreen_button_is_in_rail_for_videos(self):
         i = FEED.index("private func railSlots(_ fg: Color)")
         j = FEED.index("private func rateTitle", i)
-        self.assertNotIn("douyin.video.landscape.enter", FEED[i:j])
-        i2 = FEED.index("private func conceptColumn(_ fg: Color)")
-        j2 = FEED.index("private func railSlots(_ fg: Color)", i2)
-        self.assertNotIn("douyin.video.landscape.enter", FEED[i2:j2])
+        block = FEED[i:j]
+        self.assertIn("douyin.video.landscape.enter", block)
+        self.assertIn("rectangle.landscape.rotate", block)
         page = FEED[FEED.index("struct DYUpstreamVideoPage"):FEED.index("struct DYClassicVideoPage")]
-        self.assertIn(".overlay(alignment: .topTrailing)", page)
-        self.assertIn("rectangle.landscape.rotate", page)
-        self.assertIn("douyin.video.landscape.enter", page)
-        self.assertIn("width: 34, height: 34", page)
-        self.assertIn("width: 44, height: 44", page)
+        # v14：入口从顶栏右上移回右侧圆钮列顶部，不再使用 topTrailing 悬浮圆钮覆盖头像区
+        self.assertNotIn(".overlay(alignment: .topTrailing) {\n            if item.images.isEmpty, !videoLandscape.active", page)
 
 
 if __name__ == "__main__":

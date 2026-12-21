@@ -25,8 +25,8 @@ class V13(unittest.TestCase):
         self.assertIn("TimelineView(.periodic", FULL)
         self.assertIn("static let dyRequestSeek", SPEED)
         self.assertIn("struct DYPlayerSeekReceiver: ViewModifier", PLAYER)
-        self.assertIn("DYPlayerSeekReceiver(videoID: id, duration: duration, onSeek: handleExternalSeek)", PLAYER)
-        self.assertIn("DDNowPlaying.note(id, target, owner: playbackID)", PLAYER)
+        self.assertIn("DYPlayerSeekReceiver(videoID: id, duration: duration, onSeek: handleExternalSeek", PLAYER)
+        self.assertIn("DDNowPlaying.note(id, clamped, owner: playbackID)", PLAYER)
         self.assertIn("private func handleExternalSeek(_ target: Double)", PLAYER)
         self.assertNotIn("DYFullscreenProgressStyle", FULL)
         self.assertNotIn("progressStyleKey", FULL)
@@ -44,7 +44,7 @@ class V13(unittest.TestCase):
 
     def test_fullscreen_more_routing_and_settings_exit(self):
         self.assertIn("showMoreSheet && !videoLandscape.active", FEED)
-        self.assertIn("DYFullscreenMoreLayer(items: moreItems", FEED)
+        self.assertIn("DYFullscreenMoreLayer(items: fullscreenMoreItems", FEED)
         page = FEED[FEED.index("private var moreItems"):FEED.index("private func cycleRate", FEED.index("private var moreItems"))]
         self.assertIn("videoLandscape.exit()", page)
         self.assertIn("openSettings()", page)
@@ -52,26 +52,25 @@ class V13(unittest.TestCase):
         self.assertIn("!showMoreSheet", FEED)
         self.assertIn("onChange(of: fullscreenAutoHide)", FEED)
 
-    def test_fullscreen_button_top_right_not_in_rail(self):
+    def test_fullscreen_button_in_rail_for_videos(self):
         i = FEED.index("private func railSlots(_ fg: Color)")
         j = FEED.index("private func rateTitle", i)
-        self.assertNotIn("douyin.video.landscape.enter", FEED[i:j])
+        block = FEED[i:j]
+        self.assertIn("douyin.video.landscape.enter", block)
+        self.assertIn("if item.images.isEmpty, !videoLandscape.active, !commentsOpen", block)
         page = FEED[FEED.index("struct DYUpstreamVideoPage"):FEED.index("struct DYClassicVideoPage")]
-        self.assertIn(".overlay(alignment: .topTrailing)", page)
-        self.assertIn("douyin.video.landscape.enter", page)
-        self.assertIn("width: 34, height: 34", page)
+        self.assertNotIn("if item.images.isEmpty, !videoLandscape.active, !commentsOpen, !chromeHidden", page)
         self.assertNotIn("showsLandscape", CHROME)
         self.assertNotIn("landscape:", CHROME[CHROME.index("struct DYConceptRailLayout"):CHROME.index("struct DYConceptRailLayout") + 5000])
 
-    def test_plain_rail_for_all_video_modes(self):
+    def test_glass_rail_for_all_video_modes(self):
         self.assertIn("enum Style", RAIL)
         self.assertIn("case glass, plain", RAIL)
         self.assertIn("var style: Style = .glass", RAIL)
-        self.assertIn("style: .plain", FEED)
-        # plain 模式不画玻璃底
+        self.assertIn("style: .glass", FEED)
+        # 保留 plain 兼容分支，但视频页主按钮列使用 glass 圆形底衬
         self.assertIn("if style == .plain", RAIL)
-        plain = RAIL[RAIL.index("if style == .plain"):RAIL.index("if style == .plain") + 500]
-        self.assertIn(".ddMediaGlassCircle()", plain.split("} else {")[1])
+        self.assertIn(".ddMediaGlassCircle()", RAIL)
 
     def test_profile_grid_aligned_and_stats_static(self):
         self.assertIn(".padding(.horizontal, DYV12Metrics.pagePadding)", EXTRAS[EXTRAS.index("struct DYMineList"):EXTRAS.index("struct DYMineList") + 2500])

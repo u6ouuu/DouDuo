@@ -65,7 +65,7 @@ struct DYFeedLivePage: View {
     @State private var shareOpen = false
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
-    @AppStorage(DYVideoFit.preferenceKey) private var fillWidth = true
+    @AppStorage(DYVideoFit.preferenceKey) private var fillWidth = DYVideoFit.defaultFillWidth
     @State private var liveLikes: Int?
     @State private var liveViewers: String?
     @State private var liveTotal: String?

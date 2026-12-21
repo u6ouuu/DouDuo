@@ -63,6 +63,25 @@ final class DYPictureInPicture: NSObject, ObservableObject, @MainActor AVPicture
         }
     }
 
+    /// 手动开启画中画（全屏更多菜单）：复用已有 PiP 控制器，不依赖「自动画中画」开关。
+    func startManual(onUnavailable: @escaping () -> Void) {
+        fallbackTask?.cancel()
+        onUnavailable = onUnavailable
+        guard supported else { onUnavailable(); return }
+        guard let layer, layer.isReadyForDisplay || layer.player != nil else { onUnavailable(); return }
+        if controller == nil {
+            controller = AVPictureInPictureController(playerLayer: layer)
+            controller?.delegate = self
+        }
+        guard let controller else { onUnavailable(); return }
+        if active || starting { return }
+        guard controller.isPictureInPicturePossible else { onUnavailable(); return }
+        controller.startPictureInPicture()
+        #if DEBUG
+        ddWrite("DDPIP manual-start")
+        #endif
+    }
+
     func didEnterBackground() {
         fallbackTask?.cancel()
         guard enabled else { return }

@@ -1925,6 +1925,11 @@ struct DYMessagesScreen: View {
         let last = [seen, fallbackLast].compactMap { $0 }.max { (UInt64($0) ?? 0) < (UInt64($1) ?? 0) }
         let rows = cache.markConversationReadLocally(rowID, lastMessageID: last)
         if conversations != rows { conversations = rows }
+        // 单向已读回执：本机未读角标照常清零，跳过原生与网页 SDK 的上报，对方不会收到已读提醒。
+        if DYMessagingPrivacy.hideReadReceipt {
+            DYLiveModel.log("DDNATIVECHAT mark-read skipped privacy=1")
+            return
+        }
         if DYNativeSwitch.markRead.on {
             let convID = String(rowID.dropFirst("conversation:".count))
             let lastSeen = nativeChat.conversationID == convID ? nativeChat.messages.last(where: { $0.serverID > 0 }) : nil
@@ -3602,6 +3607,10 @@ enum DYChatOpener {
     /// 经官方私信模块上报会话已读（找不到模块或会话就算了，本机已读标记照常生效）
     static func reportRead(_ rowID: String, web: WKWebView) async {
         guard rowID.hasPrefix("conversation:") else { return }
+        if DYMessagingPrivacy.hideReadReceipt {
+            DYLiveModel.log("DDNATIVECHAT mark-read web skipped privacy=1")
+            return
+        }
         let js = DYForwardWebModel.officialRuntimeJS + #"""
         const o = window.__ddOfficialIM?.();
         let sdk = null;
@@ -3617,8 +3626,16 @@ enum DYChatOpener {
         DYLiveModel.log("DDNATIVECHAT mark-read \(r)")
     }
 
+    /// 把三项隐私开关同步给网页私信页：原生输入状态 / 在线状态没有上报代码，网页 SDK 走网络钩子拦截。
+    static func applyPrivacy(_ web: WKWebView) async {
+        let flags = "window.__ddPrivacy = {read: \(DYMessagingPrivacy.hideReadReceipt ? "true" : "false"), typing: \(DYMessagingPrivacy.hideTyping ? "true" : "false"), online: \(DYMessagingPrivacy.hideOnline ? "true" : "false")};"
+        _ = try? await web.callAsyncJavaScript(DYForwardWebModel.officialRuntimeJS + flags, arguments: [:], contentWorld: .page)
+        DYLiveModel.log("DDPRIVACY apply read=\(DYMessagingPrivacy.hideReadReceipt ? 1 : 0) typing=\(DYMessagingPrivacy.hideTyping ? 1 : 0) online=\(DYMessagingPrivacy.hideOnline ? 1 : 0)")
+    }
+
     static var lastSteps = ""
     private static func openUnlocked(_ row: DYConversationRow, web: WKWebView) async -> Result {
+        await applyPrivacy(web)
         let s0 = Date()
         let scope = row.stranger ? "[class*=\"StrangerConversationList\"] " : ""
         if row.stranger {
@@ -5150,6 +5167,50 @@ struct DYForwardOfficialScreen: View {
     /// Module identifiers change between deployments; ambiguous shapes fail closed.
     static let officialRuntimeJS = #"""
     (() => {
+      // 私信隐私网络钩子：拦截网页 SDK 的已读回执 / 输入状态 / 在线状态上报，开关由 Swift 写入 window.__ddPrivacy。
+      if (!window.__ddPrivacyHooked) {
+        window.__ddPrivacyHooked = true;
+        const privacyState = () => window.__ddPrivacy || {};
+        const blockedKind = (url, body) => {
+          const s = (String(url || '') + ' ' + String(body || '')).toLowerCase();
+          if (privacyState().read && /(mark_read|markread|mark_conversation_read)/.test(s)) return 'read';
+          if (privacyState().typing && /(typing|input_state|input_status|report_input|keyboard_status)/.test(s)) return 'typing';
+          if (privacyState().online && /(active_user|active_status|online_status|upload_active|update_user_active)/.test(s)) return 'online';
+          return null;
+        };
+        const fakeOK = () => new Response('{}', {status: 200, headers: {'content-type': 'application/json'}});
+        const rawFetch = window.fetch;
+        if (rawFetch) {
+          window.fetch = function(input, init) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const body = init && init.body ? String(init.body) : '';
+            const hit = blockedKind(url, body);
+            if (hit) { console.log('DDPrivacy blocked fetch ' + hit); return Promise.resolve(fakeOK()); }
+            return rawFetch.apply(this, arguments);
+          };
+        }
+        const rawOpen = XMLHttpRequest.prototype.open;
+        const rawSend = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function(method, url) {
+          this.__ddPrivacyUrl = url;
+          return rawOpen.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function(body) {
+          const hit = blockedKind(this.__ddPrivacyUrl || '', body == null ? '' : String(body));
+          if (hit) {
+            console.log('DDPrivacy blocked xhr ' + hit);
+            try {
+              Object.defineProperty(this, 'readyState', {value: 4, configurable: true});
+              Object.defineProperty(this, 'status', {value: 200, configurable: true});
+              Object.defineProperty(this, 'responseText', {value: '{}', configurable: true});
+              if (this.onload) this.onload();
+              if (this.onreadystatechange) this.onreadystatechange();
+            } catch (_) {}
+            return;
+          }
+          return rawSend.apply(this, arguments);
+        };
+      }
       if (window.__ddOfficialIM) return;
       let runtime;
       window.__ddOfficialIM = () => {

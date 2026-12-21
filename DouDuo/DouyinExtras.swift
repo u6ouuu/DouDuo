@@ -1375,7 +1375,7 @@ struct DYGrid: View {
         Color.black.opacity(0.4)
             .aspectRatio(3/4, contentMode: .fit)
             .overlay {
-                CachedAsyncImage(url: a.cover.flatMap(URL.init(string:))) { img in img.resizable().scaledToFill() }
+                CachedAsyncImage(url: a.cover.flatMap(URL.init(string:)), thumbnailMaxPixel: 720) { img in img.resizable().scaledToFill() }
                     placeholder: { Color.white.opacity(0.06) }
             }
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -2351,6 +2351,7 @@ struct DYSearchScreen: View {
         case .video:
             if let model = state.videos {
                 DYSearchResults(model: model, onOpen: { i in openVideo(model, i) })
+                    .padding(.horizontal, 16)
             }
         case .user:
             if let pager = state.users {
@@ -2376,6 +2377,7 @@ struct DYSearchScreen: View {
                 Divider().opacity(0.3)
             }
             DYSearchResults(model: model, onOpen: { i in openVideo(model, i) })
+                .padding(.horizontal, 16)
         }
     }
 
@@ -2621,6 +2623,7 @@ struct DYMineScreen: View {
                                                   identifier: "douyin.mine.back") { dismiss() }
                                 .frame(minWidth: 44, minHeight: 44)
                         }
+                        .dyVerticalPreferred()
                     }
                 }
                 .tint(Color.primary)
@@ -3269,12 +3272,13 @@ struct DYUserHeader: View {
                 .opacity(scheme == .dark ? 0.22 : 0.12)
                 .padding(.horizontal, 2)
 
-            HStack(alignment: .top, spacing: 0) {
+            HStack(alignment: .top, spacing: 4) {
                 stat(user.likes, "获赞")
                 statTap(user.following, "关注", onFollowing, "douyin.header.following")
                 statTap(user.followers, "粉丝", onFollowers, "douyin.header.followers")
                 stat(user.works, "作品")
             }
+            .padding(.top, 2)
 
             if !user.signature.isEmpty {
                 Text(user.signature)
@@ -3389,18 +3393,19 @@ struct DYUserHeader: View {
     }
 
     private func stat(_ n: Int, _ t: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .center, spacing: 3) {
             Text(DYFormat.count(n))
-                .font(.system(size: 18, weight: .bold).monospacedDigit())
+                .font(.system(size: 17, weight: .bold).monospacedDigit())
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(t)
-                .font(.caption)
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(Color.primary.opacity(0.56))
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
         .contentShape(Rectangle())
     }
 
@@ -3593,7 +3598,8 @@ struct DYAuthorScreen: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.primary)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Color.primary.opacity(0.12)))
+                .background(Circle().fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.08)))
+                .overlay(Circle().strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.06), lineWidth: 0.5))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

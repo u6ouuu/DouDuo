@@ -8,7 +8,7 @@ struct DYVideoOptionsPanel: View {
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var scheme
     @AppStorage("douyin_muted_v1") private var muted = false
-    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = true
+    @AppStorage(DYVideoFit.preferenceKey) private var autoFit = DYVideoFit.defaultFillWidth
     @AppStorage("douyin_playback_rate_v1") private var playbackRate = 1.0
     @AppStorage("douyin_bg_play_v1") private var backgroundPlay = false
     @AppStorage("douyin_autoplay_v1") private var autoNext = false

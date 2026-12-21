@@ -1,14 +1,15 @@
 import CoreGraphics
 import Foundation
 
-/// 铺满宽度。默认仍然打开：视频和屏幕同向时 Aspect Fill，异向时保持 Aspect Fit。
+/// 铺满宽度。默认关闭：视频和屏幕同向时也先完整显示，避免默认裁掉画面；
+/// 用户手动开启后，同向且裁切不超过 6% 才 Aspect Fill，异向保持 Aspect Fit。
 /// 播放容器始终铺满屏幕；关掉铺满后，内容缩小，四周露出已有的环境光。
 enum DYVideoFit {
     static let preferenceKey = "douyin_autofit_v1"
     static let title = "铺满宽度"
     static let moreIdentifier = "douyin.quick.fit"
-    /// 与原来的 @AppStorage 默认值一致。本热修不改默认缩放策略。
-    static let defaultFillWidth = true
+    /// 默认关闭铺满，不裁切画面；只有用户明确开启后才按同向且裁切 ≤ 6% 铺满。
+    static let defaultFillWidth = false
     /// 松手后临时捏合缩放必须回到 1，模式只由 fillWidth 决定。
     static let releasedScale: CGFloat = 1
     static let pinchFitBelow: CGFloat = 0.94

@@ -10,6 +10,8 @@ import UIKit
 struct PlayerGestureView: UIViewRepresentable {
     var onSingleTap: () -> Void
     var onDoubleTap: (CGFloat, CGFloat) -> Void          // (触点x, 宽度)
+    /// 全屏关闭双击识别：单击不用等双击判定，也关闭双击评论区入口。
+    var allowsDoubleTap = true
     var onLongPress: (Bool) -> Void                       // pressing
     /// 小红书同款：长按 2 倍速后手指下滑一段 → 锁定 2 倍速（松手也不恢复）
     var onLongPressLock: () -> Void = {}
@@ -54,7 +56,9 @@ struct PlayerGestureView: UIViewRepresentable {
         let double = UITapGestureRecognizer(target: c, action: #selector(Coordinator.handleDouble(_:)))
         double.numberOfTapsRequired = 2
         double.delegate = c
+        double.isEnabled = allowsDoubleTap
         single.require(toFail: double)
+        c.double = double
 
         let long = UILongPressGestureRecognizer(target: c, action: #selector(Coordinator.handleLong(_:)))
         long.minimumPressDuration = DYBoostTiming.holdSeconds
@@ -97,12 +101,14 @@ struct PlayerGestureView: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context: Context) {
         context.coordinator.parent = self   // 刷新闭包，回调读到最新 @State
+        context.coordinator.double?.isEnabled = allowsDoubleTap
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: PlayerGestureView
         weak var view: UIView?
         weak var pan: UIPanGestureRecognizer?
+        weak var double: UITapGestureRecognizer?
         weak var edge: UIScreenEdgePanGestureRecognizer?
         weak var long: UILongPressGestureRecognizer?
         weak var pinch: UIPinchGestureRecognizer?

@@ -10,7 +10,7 @@ enum DYDoubleTapOption {
 
 /// 本仓库（iOS 17 适配版）的版本标识：版本号沿用上游 3.1.0 (159) 不动，「关于」里用单独的适配版本区分。
 enum DDAdaptation {
-    static let release = "v13"
+    static let release = "v14"
     static let repo = "u6ouuu/DouDuo"
     static let upstreamRepo = "81199000/DouDuo"
     static var repoURL: URL { URL(string: "https://github.com/\(repo)")! }
@@ -30,6 +30,7 @@ enum DDAdaptation {
     v11 视频文案自动展开重做并做成「设置 → 视频文案」开关 + 判断方式（智能避让 / 按点赞位置 / 仅视频下方留白）+ 最长行数上限，全屏视频不挡画面、手动展开保持原生完整高度不裁切；评论输入栏改为相册 / 表情 / 发送靠右的抖音同款布局，保留输入 @ 的好友面板；视频页新增独立「横屏观看」按钮，全屏横屏左上角可「退出横屏」，原整机锁定横屏移入设置并命名「全局横屏」；长按两侧 2 倍速区域收窄，优化上下滑动响应；作者主页简介直接完整展开，我的 / 作者主页显示抖音号；设置页视觉重构，更多 / 分享 / 视频设置菜单统一深色玻璃卡片风格
     v12 全屏沉浸模式重做：底部玻璃控制台、等宽时间与三套进度条样式（胶囊 / 细线 / 分段）、单击画面显示 / 隐藏控制层、自动隐藏与评论 / 倍速 / 弹幕 / 静音快捷控制，全部可在设置 → 全屏与沉浸里调整；修复评论输入栏发送按钮在键盘弹出时被纵向拉伸；全局「信息」文案统一改为「消息」；设置页改为抖音官方深色分组清单（单一风格、粉色开关、52pt 行高、去掉彩色渐变图标）；个人主页去掉入场数字动画、页签改为官方横向下划线样式并修复换行；横屏观看按钮移到点赞上方；他人主页抖音号与 IP 分行展示、点击抖音号复制；长按更多菜单重新整理为轻量毛玻璃分组卡片，优化动画流畅度
     v13 全屏沉浸控制层整体缩小：退出 / 标题 / 评论 / 倍速 / 弹幕 / 静音 / 更多收进顶部一行小胶囊，底部只留一条可直接按住拖动的胶囊进度条与等宽时间，单击显隐与自动隐藏更稳定，拖动后不会误弹控制层；全屏按钮重做为画面右上角独立小圆钮（简洁 / 极简 / 默认模式右侧按钮列统一为无底官方图标列）；全屏与横屏更多菜单改为固定顶部关闭栏 + 可滚动内容，全屏内嵌右上角窄面板，进出菜单与退出全屏都顺手，全屏进设置先退出视频横屏不再残留全局横屏；长按菜单倍速标签保持单行，整数倍速统一显示为 1.0 / 2.0 / 3.0；个人主页作品网格与资料卡左右对齐，顶部统计数字不再有入场动画；他人主页抖音号可点击复制、IP 独立一行不挤抖音号；返回 / 关注 / 更多与「我的」操作键统一为纯色圆钮或胶囊按钮，贴合右侧点赞按钮风格；账号切换改为紧凑底部面板（头像 / 当前勾选 / 长按移除 / 添加账号 / 退出当前账号）；设置里界面模式只显示文字名称，相关命名改为「按钮底衬」「右侧按钮列靠左」「底部导航栏颜色」「底部导航栏按钮」；评论输入框右侧发送键改为固定槽位缩放淡入，键盘弹出和输入时不再掉帧；清理无用资源与旧进度条样式代码
+    v14 全屏与私信体验优化：全屏入口回到右侧圆形按钮列顶部并仅对视频显示，重力横屏直接进入全屏、手动全屏不跟随旋转；全屏单击同时暂停 / 继续与显隐控制层，暂停图标统一为画面中心深色圆底；进出全屏清理未完成快进预览与进度边界，控制层按安全区留白，顶部倍速改为紧凑档位条，全屏更多菜单更紧凑并新增定时关闭、循环播放、手动画中画，打开菜单锁定翻页；恢复点赞 / 评论 / 收藏 / 转发圆形底衬与右缘对齐，铺满宽度默认关闭；个人主页与作者页统计四等分居中、返回键统一圆形底衬；搜索页筛选胶囊与双列结果统一 16pt 对齐；新增「私信隐私」单向已读回执、屏蔽输入状态回报、禁用上传在线状态三个开关；统一全屏动画并尊重减弱动态效果，减少模糊与重绘，开启 120Hz 支持
     """
 }
 
@@ -71,6 +72,9 @@ struct DYSettingsScreen: View {
     @AppStorage(DYDanmakuStyle.fontSizeKey) private var danmakuFontSize = DYDanmakuStyle.defaultFontSize
     @AppStorage(DYDanmakuStyle.opacityKey) private var danmakuOpacity = DYDanmakuStyle.defaultOpacity
     @AppStorage(DYDMNotificationSettings.notifyKey) private var dmNotifications = true
+    @AppStorage(DYMessagingPrivacy.hideReadReceiptKey) private var hideReadReceipt = false
+    @AppStorage(DYMessagingPrivacy.hideTypingKey) private var hideTyping = false
+    @AppStorage(DYMessagingPrivacy.hideOnlineKey) private var hideOnline = false
     @AppStorage("douyin_wide_landscape_v1") private var landscapeOnly = false
     @AppStorage("douyin_portrait_mix_v1") private var portraitMix = false
     @AppStorage(DYVideoQuality.wifiKey) private var wifiQuality = DYVideoQuality.auto.rawValue
@@ -435,6 +439,24 @@ struct DYSettingsScreen: View {
                     }
                     .accessibilityIdentifier("settings.streak")
                 } header: { Text("私信") }
+
+                Section {
+                    DDSettingRow(icon: "eye.slash.fill", tint: DDSettingTint.blue, title: "单向已读回执",
+                                 subtitle: "开启后对方不会收到已读提醒") {
+                        Toggle("单向已读回执", isOn: $hideReadReceipt).labelsHidden().tint(DDSettingTint.toggle)
+                            .accessibilityIdentifier("settings.privacy.read")
+                    }
+                    DDSettingRow(icon: "keyboard.fill", tint: DDSettingTint.blue, title: "屏蔽输入状态回报",
+                                 subtitle: "开启后对方不会显示您正在输入提示") {
+                        Toggle("屏蔽输入状态回报", isOn: $hideTyping).labelsHidden().tint(DDSettingTint.toggle)
+                            .accessibilityIdentifier("settings.privacy.typing")
+                    }
+                    DDSettingRow(icon: "wifi.slash", tint: DDSettingTint.blue, title: "禁用上传在线状态",
+                                 subtitle: "仅在未发送消息时生效") {
+                        Toggle("禁用上传在线状态", isOn: $hideOnline).labelsHidden().tint(DDSettingTint.toggle)
+                            .accessibilityIdentifier("settings.privacy.online")
+                    }
+                } header: { Text("私信隐私") }
 
                 Section {
                     NavigationLink {

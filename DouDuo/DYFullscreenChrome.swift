@@ -1,4 +1,15 @@
 import SwiftUI
+import UIKit
+
+/// 全屏层可能被父视图铺满到边缘导致 GeometryReader 读到 0 安全区；用窗口真实安全区兜底并叠加最小边距。
+private func dyResolvedFullscreenInsets(_ fallback: EdgeInsets) -> EdgeInsets {
+    guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+        .first(where: { $0.activationState == .foregroundActive }),
+          let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return fallback }
+    let s = window.safeAreaInsets
+    return EdgeInsets(top: max(fallback.top, s.top), leading: max(fallback.leading, s.left),
+                      bottom: max(fallback.bottom, s.bottom), trailing: max(fallback.trailing, s.right))
+}
 
 /// 全屏拖动进度用的轻量共享状态：只让控制层随拖动刷新，不触发整页视频视图重排。
 @MainActor final class DYFullscreenScrubState: ObservableObject {
@@ -21,18 +32,23 @@ struct DYFullscreenChromeOverlay: View {
     let onExit: () -> Void
     let onMore: () -> Void
     let onComments: () -> Void
-    let onCycleRate: () -> Void
+    let onRate: (Double) -> Void
+    let onInteract: () -> Void
     let onToggleMute: () -> Void
     let onToggleDanmaku: () -> Void
     let onScrubBegan: () -> Void
     let onScrubEnded: (Double) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragFraction: CGFloat?
+    @State private var ratePickerOpen = false
 
     private var accentGradient: LinearGradient {
         LinearGradient(colors: [DYV12Palette.accent, DYV12Palette.accentWarm],
                        startPoint: .leading, endPoint: .trailing)
     }
+
+    private var safeInsets: EdgeInsets { dyResolvedFullscreenInsets(insets) }
 
     private var shownTime: Double {
         if let dragFraction { return Double(dragFraction) * max(0, duration) }
@@ -51,15 +67,30 @@ struct DYFullscreenChromeOverlay: View {
                 Spacer(minLength: 8)
                 bottomDeck
             }
-            .padding(.leading, max(insets.leading, 12))
-            .padding(.trailing, max(insets.trailing, 12))
-            .padding(.top, max(insets.top, 8))
-            .padding(.bottom, max(insets.bottom, 8))
+            .padding(.leading, safeInsets.leading + 24)
+            .padding(.trailing, safeInsets.trailing + 24)
+            .padding(.top, safeInsets.top + 20)
+            .padding(.bottom, safeInsets.bottom + 24)
+        }
+        .overlay(alignment: .topTrailing) {
+            if ratePickerOpen {
+                DYFullscreenRateStrip(rate: rate) { picked in
+                    onRate(picked)
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { ratePickerOpen = false }
+                    onInteract()
+                }
+                .padding(.trailing, safeInsets.trailing + 24)
+                .padding(.top, safeInsets.top + 64)
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+            }
         }
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
         .accessibilityHidden(!visible)
-        .animation(.easeOut(duration: 0.18), value: visible)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: visible)
+        .onChange(of: visible) { _, now in
+            if !now { ratePickerOpen = false }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("douyin.fullscreen.chrome")
     }
@@ -113,8 +144,10 @@ struct DYFullscreenChromeOverlay: View {
                     active: false, id: "douyin.fullscreen.comments", name: "评论 \(commentCount)",
                     action: onComments)
             topChip(icon: "speedometer", text: rate == 1 ? "1.0×" : String(format: "%g×", rate),
-                    active: rate != 1, id: "douyin.fullscreen.rate", name: "倍速",
-                    action: onCycleRate)
+                    active: rate != 1 || ratePickerOpen, id: "douyin.fullscreen.rate", name: "倍速") {
+                onInteract()
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { ratePickerOpen.toggle() }
+            }
             topChip(icon: danmakuOn ? "text.bubble.fill" : "text.bubble", text: nil,
                     active: danmakuOn, id: "douyin.fullscreen.danmaku", name: "弹幕",
                     action: onToggleDanmaku)
@@ -198,6 +231,47 @@ struct DYFullscreenChromeOverlay: View {
     }
 }
 
+/// 全屏顶部倍速按钮展开的紧凑档位条：避免全屏菜单重复显示倍速行，选中档位高亮。
+private struct DYFullscreenRateStrip: View {
+    let rate: Double
+    let onPick: (Double) -> Void
+    private let speeds: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+    private let accent = Color(red: 1.0, green: 0.20, blue: 0.33)
+
+    private func label(_ v: Double) -> String {
+        v == v.rounded() ? String(format: "%.1f×", v) : String(format: "%g×", v)
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(speeds, id: \.self) { v in
+                let on = abs(v - rate) < 0.01
+                Button { onPick(v) } label: {
+                    Text(label(v))
+                        .font(.system(size: 12, weight: on ? .bold : .medium).monospacedDigit())
+                        .foregroundStyle(on ? accent : Color.white.opacity(0.82))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 6)
+                        .frame(height: 30)
+                        .background(Capsule().fill(on ? accent.opacity(0.22) : Color.clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label(v))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(Color.black.opacity(0.72)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("douyin.fullscreen.rate.picker")
+    }
+}
+
 /// 唯一保留的胶囊式进度条：实时读取播放进度，支持直接按住拖动 seek，时间等宽显示。
 struct DYFullscreenProgressTrack: View {
     let duration: Double
@@ -246,12 +320,19 @@ struct DYFullscreenProgressTrack: View {
                 DragGesture(minimumDistance: 0, coordinateSpace: .local)
                     .onChanged { v in
                         guard canSeek else { return }
+                        let dx = v.translation.width
+                        let dy = v.translation.height
+                        // 拖动开始需要明显横向位移（6pt，且横向大于纵向）：纯上滑 / 下拉控制中心不触发 scrub 与预览
+                        if dragFraction == nil {
+                            guard abs(dx) >= 6, abs(dx) > abs(dy) else { return }
+                            onScrubBegan()
+                        }
                         let f = min(1, max(0, v.location.x / width))
-                        if dragFraction == nil { onScrubBegan() }
                         dragFraction = f
                     }
                     .onEnded { v in
                         guard canSeek else { dragFraction = nil; return }
+                        guard dragFraction != nil else { return }   // 未达到起拖阈值：不 seek、不弹预览
                         let f = min(1, max(0, v.location.x / width))
                         dragFraction = f
                         onScrubEnded(Double(f) * duration)
@@ -298,10 +379,15 @@ struct DYFullscreenMoreLayer: View {
     let insets: EdgeInsets
     let onRate: (Double) -> Void
     let onClose: () -> Void
+    var showsSpeed = false
+    var compact = true
 
     var body: some View {
         GeometryReader { geo in
+            let safe = dyResolvedFullscreenInsets(insets)
             let panelWidth = min(380, max(300, geo.size.width * 0.44))
+            let topPad = safe.top + 20
+            let bottomPad = safe.bottom + 24
             ZStack(alignment: .topTrailing) {
                 Color.black.opacity(0.46)
                     .ignoresSafeArea()
@@ -309,16 +395,17 @@ struct DYFullscreenMoreLayer: View {
                     .onTapGesture(perform: onClose)
                     .accessibilityHidden(true)
 
-                DYUpstreamMoreSheet(items: items, onRate: onRate, onClose: onClose)
+                DYUpstreamMoreSheet(items: items, onRate: onRate, onClose: onClose,
+                                    showsSpeed: showsSpeed, compact: compact)
                     .frame(width: panelWidth)
-                    .frame(maxHeight: max(200, geo.size.height - max(insets.top, 8) - max(insets.bottom, 8) - 20))
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .frame(maxHeight: max(200, geo.size.height - topPad - bottomPad))
+                    .clipShape(RoundedRectangle(cornerRadius: compact ? 20 : 24, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: compact ? 20 : 24, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
                     }
-                    .padding(.top, max(insets.top, 8) + 10)
-                    .padding(.trailing, max(insets.trailing, 8) + 10)
+                    .padding(.top, topPad)
+                    .padding(.trailing, safe.trailing + 24)
             }
             .ignoresSafeArea()
         }

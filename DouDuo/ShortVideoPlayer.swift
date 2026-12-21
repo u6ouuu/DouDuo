@@ -416,20 +416,85 @@ struct DYHoldBoostArea: ViewModifier {
     }
 }
 
+extension Notification.Name {
+    static let dyRequestPause = Notification.Name("dyRequestPause")
+    static let dyRequestPiP = Notification.Name("dyRequestPiP")
+}
+
 /// 把全屏进度条的 seek 通知拆成独立 ViewModifier，避免给 PlayerPage 主 body 增加复杂泛型链导致类型检查超时。
 private struct DYPlayerSeekReceiver: ViewModifier {
     let videoID: String
     let duration: Double
     let onSeek: (Double) -> Void
+    var onPause: () -> Void = {}
+    var onPiP: () -> Void = {}
 
     func body(content: Content) -> some View {
-        content.onReceive(NotificationCenter.default.publisher(for: .dyRequestSeek)
-            .receive(on: DispatchQueue.main)) { note in
-            guard let vid = note.object as? String, vid == videoID,
-                  let t = note.userInfo?["time"] as? Double else { return }
-            let upper = duration.isFinite && duration > 0 ? duration : max(0, t)
-            onSeek(max(0, min(t, upper)))
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .dyRequestSeek)
+                .receive(on: DispatchQueue.main)) { note in
+                guard let vid = note.object as? String, vid == videoID,
+                      let t = note.userInfo?["time"] as? Double else { return }
+                let upper = duration.isFinite && duration > 0 ? duration : max(0, t)
+                onSeek(max(0, min(t, upper)))
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .dyRequestPause)
+                .receive(on: DispatchQueue.main)) { note in
+                guard let vid = note.object as? String, vid == videoID else { return }
+                onPause()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .dyRequestPiP)
+                .receive(on: DispatchQueue.main)) { note in
+                guard let vid = note.object as? String, vid == videoID else { return }
+                onPiP()
+            }
+    }
+}
+
+/// 设备旋转联动全屏：横屏自动进入，转回竖屏只退出「因旋转进入」的全屏。拆成独立 Modifier 控制类型复杂度。
+private struct DYVideoRotationFullscreenObserver: ViewModifier {
+    let isActive: Bool
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        content.onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            let orientation = UIDevice.current.orientation
+            Task { @MainActor in
+                guard enabled, isActive else { return }
+                if orientation.isLandscape {
+                    if !DYVideoLandscape.shared.active {
+                        DYLiveModel.log("DDVIDEO_ROTATE auto-enter \(orientation.rawValue)")
+                        DYVideoLandscape.shared.enter(byRotation: true)
+                    }
+                } else if orientation == .portrait || orientation == .portraitUpsideDown {
+                    DYVideoLandscape.shared.exitIfEnteredByRotation()
+                }
+            }
         }
+    }
+}
+
+/// 统一暂停图标：固定播放舞台中心，不跟随视频画面缩放 / 平移。
+private struct DYPlaybackCenterBadge: View {
+    let visible: Bool
+    let scale: CGFloat
+    let reduceMotion: Bool
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color.black.opacity(0.44))
+                .frame(width: 62 * scale, height: 62 * scale)
+            Image(systemName: "play.fill")
+                .font(.system(size: 25 * scale, weight: .semibold))
+                .foregroundStyle(.white)
+                .offset(x: 2 * scale)
+        }
+        .opacity(visible ? 1 : 0)
+        .scaleEffect(visible ? 1 : 0.92)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: visible)
+        .allowsHitTesting(false)
+        .accessibilityHidden(!visible)
     }
 }
 
@@ -496,6 +561,8 @@ struct PlayerPage: View {
     /// v12 全屏沉浸：隐藏播放器自带进度条，单击改由全屏控制层接管显示 / 隐藏
     var fullscreenLandscape: Bool = false
     var onLandscapeSingleTap: (() -> Void)? = nil
+    /// 当前页是视频（非图文）时，响应设备旋转：横过来直接进全屏，转回竖屏自动退出。
+    var allowRotationFullscreen: Bool = false
     /// 简洁 / 极简 / 概念简洁：隐藏底部进度条，进度改画在模块入口（概念简洁是导航胶囊）外圈
     @AppStorage("douyin_chrome_mode_v1") private var chromeModeRaw = "classic"
     private var progressOnRail: Bool {
@@ -704,10 +771,7 @@ struct PlayerPage: View {
                             .modifier(DYClosedPortraitAlignment(viewport: geometry.size,
                                                                videoAspect: videoAspect, fills: fillsVideoPlane,
                                                                raisesFit: !showsVideoAboveComments))
-                        if !cleanScreen && isActive && !isPlaying && (player != nil || vlc != nil) && !seeking {
-                            Image(systemName: "play.fill").font(.system(size: 52 * ui)).foregroundStyle(.white.opacity(0.75))
                         }
-                    }
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .scaleEffect(placement.scale)
                     .offset(x: placement.offset.width, y: placement.offset.height)
@@ -772,14 +836,13 @@ struct PlayerPage: View {
             }
             #endif
             // 沉浸模式下横滑快进也要有预览和目标时间，否则不知道拖到哪了
-            if seeking {
+            // 全屏已有底部胶囊进度条，旧 seekHUD 不再叠加，避免预览黑屏和 24:00/+1s 错位。
+            if seeking && !fullscreenLandscape {
                 seekHUD
             }
-            if !usesClassicVideoLayout && !cleanScreen && isActive && !isPlaying && (player != nil || vlc != nil) && !seeking {
-                Image(systemName: "play.fill").font(.system(size: 52 * ui)).foregroundStyle(.white.opacity(0.9))
-                    .themeShadow(.mediaLabel)
-                    .allowsHitTesting(false)
-            }
+            // 统一暂停图标：固定播放舞台中心，深色半透明圆底 + 白三角，暂停常驻、恢复淡出。
+            DYPlaybackCenterBadge(visible: isActive && !isPlaying && (player != nil || vlc != nil) && !seeking,
+                                  scale: ui, reduceMotion: commentReduceMotion)
         }
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 6) {
@@ -892,7 +955,11 @@ struct PlayerPage: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
             pauseForBackground()
         }
-        .modifier(DYPlayerSeekReceiver(videoID: id, duration: duration, onSeek: handleExternalSeek))
+        .modifier(DYPlayerSeekReceiver(videoID: id, duration: duration, onSeek: handleExternalSeek,
+                                      onPause: { if isPlaying { togglePlay() } },
+                                      onPiP: { requestManualPiP() }))
+        .modifier(DYVideoRotationFullscreenObserver(isActive: isActive, enabled: allowRotationFullscreen))
+        .onChange(of: fullscreenLandscape) { _, _ in cancelSeekPreview() }
         .onReceive(NotificationCenter.default.publisher(for: DDAudioSessionGate.lostNotification)) { _ in
             resumeIfStolen()
         }
@@ -1232,7 +1299,10 @@ struct PlayerPage: View {
         imgGen?.cancelAllCGImageGeneration()
         let target = seekPreview
         let probe = DDSeekProbe.drain()
-        seekTo(target); seeking = false; previewImage = nil
+        seekTo(target)
+        seeking = false
+        previewImage = nil
+        seekDelta = 0
         guard let p = player, vlc == nil else { return }
         let t0 = Date(), gen = seekGen
         func check(_ n: Int) {
@@ -1285,12 +1355,18 @@ struct PlayerPage: View {
         PlayerGestureView(
             onSingleTap: {
                 if fullscreenLandscape, let onLandscapeSingleTap {
+                    // 全屏单击同时：播放 / 暂停 + 控制层显隐，单击不用再等双击判定。
+                    togglePlay()
                     onLandscapeSingleTap()
                 } else {
                     togglePlay()
                 }
             },
-            onDoubleTap: { _, _ in onDoubleTap?() },
+            onDoubleTap: { _, _ in
+                guard !fullscreenLandscape else { return }
+                onDoubleTap?()
+            },
+            allowsDoubleTap: !fullscreenLandscape,
             onLongPress: { pressing in handleLongPress(pressing) },
             // 下滑：锁住本条视频的 2 倍速（不写设置、不影响下一条）
             onLongPressLock: { lockedBoost = true },
@@ -2539,6 +2615,12 @@ struct PlayerPage: View {
         ]
     }
 
+    private func requestManualPiP() {
+        pictureInPicture.startManual {
+            DYActionHUD.show("画中画不可用", icon: "pip.exit")
+        }
+    }
+
     private func togglePlay() {
         guard canControlPlayback else { return }
         defer { lastNowPlaying = -10; refreshNowPlaying(vlc?.current ?? seamAudio.currentMediaTime ?? player?.currentTime().seconds ?? current) }   // 锁屏上的播放/暂停状态马上跟上
@@ -2569,13 +2651,26 @@ struct PlayerPage: View {
         return p.currentTime().seconds >= d - 0.3
     }
 
-    /// 全屏进度条松手发来的 seek 请求：先同步共享时间，再走正常跳转。
+    /// 全屏进度条松手发来的 seek 请求：先结束旧预览并夹紧目标，再同步共享时间后跳转。
     private func handleExternalSeek(_ target: Double) {
-        DDNowPlaying.note(id, target, owner: playbackID)
-        seekTo(target)
+        cancelSeekPreview()
+        let upper = duration.isFinite && duration > 0 ? duration : max(0, target)
+        let clamped = max(0, min(target.isFinite ? target : 0, upper))
+        DDNowPlaying.note(id, clamped, owner: playbackID)
+        seekTo(clamped)
     }
 
-    private func seekTo(_ pos: Double) {
+    /// 取消未完成的横滑快进预览：进入 / 退出全屏、外部 seek、页面回收时调用，避免黑预览图或旧时间残留。
+    private func cancelSeekPreview() {
+        imgGen?.cancelAllCGImageGeneration()
+        seeking = false
+        previewImage = nil
+        seekDelta = 0
+    }
+
+    private func seekTo(_ rawPos: Double) {
+        let upper = duration.isFinite && duration > 0 ? duration : max(0, rawPos)
+        let pos = max(0, min(rawPos.isFinite ? rawPos : 0, upper))
         // 不再用 canControlPlayback 拦：用户已经拖了进度条，至少要把画面跳到落点。
         // 出声/播放仍由 isPlaying + 音频地板决定，不会让非当前页偷偷响。
         DYLiveModel.log("DDSEEK id=\(id.suffix(4)) to=\(String(format: "%.1f", pos))/\(String(format: "%.1f", duration)) playing=\(isPlaying) ctl=\(canControlPlayback) seam=\(seamAudio.isEngaged) autoNext=\(onEnded != nil)")
