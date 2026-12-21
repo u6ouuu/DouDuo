@@ -260,7 +260,8 @@ extension PlayerPage {
                          onHorizontalDrag: ((CGFloat, CGFloat) -> Void)? = nil,
                          onHorizontalDragEnd: ((CGFloat, CGFloat, CGFloat, Bool) -> Void)? = nil,
                          fullscreenLandscape: Bool = false,
-                         onLandscapeSingleTap: (() -> Void)? = nil) -> PlayerPage {
+                         onLandscapeSingleTap: (() -> Void)? = nil,
+                         allowRotationFullscreen: Bool = false) -> PlayerPage {
         PlayerPage(id: id, url: url, knownDuration: durationSec, isActive: isActive, bottomInset: bottomInset,
                    resumePosition: resumePosition, preparedPlayer: preparedPlayer, returnPlayer: returnPlayer, onEnded: onEnded,
                    onDoubleTap: onDoubleTap, onSavePosition: onSavePosition, fillWidth: fillWidth,
@@ -272,7 +273,8 @@ extension PlayerPage {
                    onSwipeLeft: onSwipeLeft, onSwipeRight: onSwipeRight,
                    onContextMenu: onContextMenu, boost: boost,
                    onHorizontalDrag: onHorizontalDrag, onHorizontalDragEnd: onHorizontalDragEnd,
-                   fullscreenLandscape: fullscreenLandscape, onLandscapeSingleTap: onLandscapeSingleTap)
+                   fullscreenLandscape: fullscreenLandscape, onLandscapeSingleTap: onLandscapeSingleTap,
+                   allowRotationFullscreen: allowRotationFullscreen)
     }
 }
 
